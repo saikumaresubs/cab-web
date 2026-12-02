@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#121110">
+<title>Current Affairs Bank</title>
+<link rel="manifest" href="manifest.json">
+<style>
+:root{
+  --bg:#121110;--card:#1B1A18;--raised:#222019;--line:#2C2A26;
+  --t1:#F2EDE4;--t2:#A39C90;--t3:#6E685F;
+  --amber:#E8A33D;--green:#5FB38A;--red:#E8615A;--grey:#9A9A9A;
+  --serif:"Noto Serif","Source Serif 4",Georgia,"Times New Roman",serif;
+  --sans:Roboto,"Segoe UI",system-ui,-apple-system,sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--t1);font-family:var(--sans);font-size:16px;line-height:1.55}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+a{color:var(--amber)}
+#app{max-width:720px;margin:0 auto;padding:0 16px calc(84px + env(safe-area-inset-bottom))}
+header.top{display:flex;align-items:flex-end;justify-content:space-between;padding:calc(18px + env(safe-area-inset-top)) 0 6px}
+h1{font-family:var(--serif);font-size:30px;line-height:1.3;margin:0;font-weight:700}
+.sub{color:var(--t2);font-size:14px}
+.iconbtn{width:40px;height:40px;display:grid;place-items:center;border-radius:20px;color:var(--t2)}
+.iconbtn:active{background:var(--raised)}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.banner{background:#3a2420;color:#f3c8c3;border-radius:12px;padding:10px 14px;font-size:14px;margin:10px 0}
+.progress{margin:14px 0 6px}
+.bar{height:3px;background:var(--line);border-radius:2px;overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:var(--green)}
+.primary{display:block;width:100%;margin:14px 0 4px;padding:12px;border-radius:14px;background:var(--amber);color:#1b1407;font-weight:600;text-align:center}
+.group{margin-top:22px}
+.ghead{display:flex;align-items:center;gap:8px;font-size:12px;letter-spacing:.09em;font-weight:700;color:var(--t2);padding:4px 0 8px;width:100%;text-align:left}
+.ghead .chev{margin-left:auto;transition:transform .2s}
+.group.closed .chev{transform:rotate(-90deg)}
+.group.closed .rows{display:none}
+.dot{width:8px;height:8px;border-radius:4px;flex:none}
+.row{background:var(--card);border-radius:18px;padding:14px 14px 12px;margin-bottom:10px;position:relative;overflow:hidden}
+.row::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--edge,transparent);opacity:.9}
+.row.done{opacity:.55}
+.meta{display:flex;align-items:center;gap:6px;font-size:11.5px;letter-spacing:.08em;font-weight:700;color:var(--t2)}
+.meta .p-vh{color:var(--amber)}
+.row h3{font-family:var(--serif);font-size:18px;line-height:1.35;margin:6px 0 4px;font-weight:600}
+.rowfoot{display:flex;align-items:center;gap:4px;color:var(--t3);font-size:13px}
+.rowfoot .sp{flex:1}
+.on{color:var(--amber)}.ok{color:var(--green)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:6px 0 2px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;padding:6px 12px;border-radius:16px;border:1px solid var(--line);color:var(--t2);font-size:13.5px;white-space:nowrap}
+.chip.sel{border-color:var(--amber);color:var(--amber)}
+.search{width:100%;padding:11px 14px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--t1);font:inherit;margin-top:10px}
+.datehead{font-family:var(--serif);font-size:20px;margin:26px 0 2px}
+.empty{color:var(--t2);text-align:center;padding:48px 12px}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:.5px solid var(--line);display:flex;justify-content:space-around;padding:8px 0 calc(8px + env(safe-area-inset-bottom));z-index:5}
+nav.tabs button{display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--t2);font-size:12.5px;min-width:80px}
+nav.tabs button.sel{color:var(--amber)}
+nav.tabs .pip{width:4px;height:4px;border-radius:2px;background:transparent}
+nav.tabs button.sel .pip{background:var(--amber)}
+/* sheet */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .2s;z-index:10}
+.scrim.open{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-height:94vh;overflow-y:auto;background:#22201c;border-radius:28px 28px 0 0;transform:translateY(102%);transition:transform .25s ease;z-index:11;padding:10px 22px calc(28px + env(safe-area-inset-bottom));max-width:720px;margin:0 auto}
+.sheet.open{transform:none}
+.grab{width:44px;height:4px;border-radius:2px;background:#4a463f;margin:4px auto 16px}
+.dhead{display:flex;align-items:center;gap:8px}
+.dhead .sp{flex:1}
+.sheet h2{font-family:var(--serif);font-size:24px;line-height:1.32;margin:14px 0 6px}
+.date{color:var(--t2);font-size:15px}
+.sec{font-size:13px;letter-spacing:.1em;font-weight:700;color:var(--amber);margin:26px 0 8px}
+.lab{font-size:12px;letter-spacing:.1em;font-weight:700;color:var(--grey);margin:14px 0 4px;text-transform:uppercase}
+ul.b{margin:0;padding:0;list-style:none}
+ul.b li{position:relative;padding-left:20px;margin:6px 0}
+ul.b li::before{content:"";position:absolute;left:4px;top:.7em;width:6px;height:6px;border-radius:3px;background:var(--t2)}
+ul.t li::before{background:var(--green);width:8px;height:8px;border-radius:4px;left:2px;top:.6em}
+ul.t li{padding-right:34px}
+.badge{position:absolute;right:0;top:2px;font-size:11px;font-weight:700;padding:1px 7px;border-radius:6px;background:var(--raised);color:var(--t2)}
+.badge.s{background:#264d3a;color:#bfe8d2}
+.g{font-weight:700;text-decoration:underline;text-decoration-color:var(--green);text-decoration-thickness:2px;text-underline-offset:3px;color:#cfe9dc}
+.r{font-weight:700;text-decoration:underline;text-decoration-color:var(--red);text-decoration-thickness:2px;text-underline-offset:3px}
+b{font-weight:700}
+.pyq{color:var(--t2)}
+.srcbtn{display:block;text-align:center;margin-top:26px;padding:12px;border:1px solid var(--line);border-radius:24px;color:var(--amber);text-decoration:none}
+.qa{margin-top:14px;font-size:12px;color:var(--t3)}
+/* study */
+.study{position:fixed;inset:0;background:var(--bg);z-index:20;display:none;flex-direction:column}
+.study.open{display:flex}
+.stop{display:flex;align-items:center;gap:8px;padding:calc(12px + env(safe-area-inset-top)) 12px 6px;max-width:720px;width:100%;margin:0 auto}
+.stop .sp{flex:1}
+.sbody{flex:1;overflow-y:auto;padding:0 18px 20px;max-width:720px;width:100%;margin:0 auto}
+.reveal{margin-top:22px;padding:14px;border:1px dashed var(--line);border-radius:16px;text-align:center;color:var(--t2)}
+.sbtns{display:flex;gap:10px;padding:10px 16px calc(14px + env(safe-area-inset-bottom));max-width:720px;width:100%;margin:0 auto}
+.sbtns button{flex:1;padding:12px;border-radius:14px;border:1px solid var(--line);font-weight:600}
+.sbtns .go{background:var(--green);color:#0d1f16;border-color:var(--green)}
+.ver{color:var(--t3);font-size:11px;text-align:center;margin:30px 0 6px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<nav class="tabs" id="tabs"></nav>
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet"></div>
+<div class="study" id="study"></div>
+
+<script>
+const VERSION = "Web v1 · 2 Dec 2026";
+const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRPeCfDIRUCQaHNgzPtf1_DamnWkda34CKP63hmw4eXcZrLI2Zk2EjlVk2tIvC1KpO6YGWOahGGgQFV/pub?gid=1757907501&single=true&output=csv";
+
+/* ---------- subjects ---------- */
+const SUBJECTS = [
+  ["Polity & Governance","#7A92B2",/polity|governance/i],
+  ["Economy","#D4B475",/econom/i],
+  ["Agriculture","#93A17A",/agri/i],
+  ["Environment & Ecology","#86A88E",/environ|ecolog/i],
+  ["Geography","#6B9FA8",/geograph/i],
+  ["Science & Tech","#9E92C4",/science|tech/i],
+  ["International Relations","#C48E92",/international|relations/i],
+  ["Security","#8A95A2",/security|defen/i],
+  ["History & Culture","#C9957C",/history|culture|art/i],
+  ["Society & Social Justice","#B392AB",/society|social/i],
+  ["Andhra Pradesh","#D9937C",/andhra|appsc/i]
+];
+function subj(s){ for (let i=0;i<SUBJECTS.length;i++){ if (SUBJECTS[i][2].test(s||"")) return {name:SUBJECTS[i][0],color:SUBJECTS[i][1],order:i}; } return {name:s||"Other",color:"#8A95A2",order:99}; }
+const PRANK = {"VERY HIGH":3,"HIGH":2,"MEDIUM":1};
+
+/* ---------- storage (safe) ---------- */
+const store = {
+  get(k,d){ try{ const v=localStorage.getItem(k); return v==null?d:JSON.parse(v);}catch(e){return d;} },
+  set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
+};
+let saved = new Set(store.get("cab.saved",[])), revised = new Set(store.get("cab.revised",[])), again = new Set(store.get("cab.again",[]));
+function persist(){ store.set("cab.saved",[...saved]); store.set("cab.revised",[...revised]); store.set("cab.again",[...again]); }
+
+/* ---------- CSV ---------- */
+function parseCSV(text){
+  const rows=[]; let row=[], f="", q=false;
+  for (let i=0;i<text.length;i++){
+    const c=text[i];
+    if (q){ if (c==='"'){ if (text[i+1]==='"'){f+='"';i++;} else q=false; } else f+=c; }
+    else if (c==='"') q=true;
+    else if (c===','){ row.push(f); f=""; }
+    else if (c==='\n'){ row.push(f); rows.push(row); row=[]; f=""; }
+    else if (c!=='\r') f+=c;
+  }
+  if (f!==""||row.length){ row.push(f); rows.push(row); }
+  const head=(rows.shift()||[]).map(h=>h.trim().toLowerCase());
+  return rows.filter(r=>r.length>5 && r.some(x=>x.trim())).map(r=>{ const o={}; head.forEach((h,i)=>o[h]=(r[i]||"").trim()); return o; });
+}
+
+/* ---------- formatting ---------- */
+function esc(s){ return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+function md(s){
+  return esc(s)
+    .replace(/\+\+(.+?)\+\+/g,'<span class="g">$1</span>')
+    .replace(/\*\*(.+?)\*\*/g,'<b>$1</b>')
+    .replace(/__(.+?)__/g,'<span class="r">$1</span>')
+    .replace(/\s*\[(S|K)\]\s*$/,"");
+}
+function plain(s){ return String(s||"").replace(/\+\+|\*\*|__/g,""); }
+const LABEL_RE = /^\s*(?:\*\*)?([A-Z][A-Za-z ]{1,20}?)\s*:(?:\*\*)?\s*/;
+function sections(facts){
+  const out=[]; if(!facts) return out;
+  const parts = facts.includes(" || ") || facts.includes("||") ? facts.split(/\s*\|\|\s*/) : [facts];
+  parts.forEach(p=>{
+    let label=""; const m=p.match(LABEL_RE);
+    if (m && !/^(https?)$/i.test(m[1])) { label=m[1].trim(); p=p.slice(m[0].length); }
+    let bullets = p.split(/\s+•\s+/).map(x=>x.trim()).filter(Boolean);
+    // old-format cards: labels inside bullets
+    if (!parts[1] && bullets.length>1){
+      bullets.forEach(b=>{ const mm=b.match(LABEL_RE); if(mm){ const lab=mm[1].trim(); const last=out[out.length-1]; const txt=b.slice(mm[0].length); if(last&&last.label===lab) last.bullets.push(txt); else out.push({label:lab,bullets:[txt]}); } else { const last=out[out.length-1]; if(last) last.bullets.push(b); else out.push({label:"",bullets:[b]}); } });
+      return;
+    }
+    out.push({label,bullets});
+  });
+  return out;
+}
+function factsHTML(facts){
+  return sections(facts).map(s=>(s.label?`<div class="lab">${esc(s.label)}</div>`:"")+`<ul class="b">${s.bullets.map(b=>`<li>${md(b)}</li>`).join("")}</ul>`).join("");
+}
+function trapsHTML(traps){
+  const list = String(traps||"").split(/\s+•\s+/).map(x=>x.trim()).filter(Boolean);
+  if (!list.length) return "";
+  return `<ul class="b t">${list.map(t=>{ const m=t.match(/\[(S|K)\]\s*$/); return `<li>${md(t)}${m?`<span class="badge ${m[1]==="S"?"s":""}">${m[1]}</span>`:""}</li>`; }).join("")}</ul>`;
+}
+function fmtDate(d){ const m=String(d||"").match(/(\d{4})-(\d{2})-(\d{2})/); if(!m) return d||""; const mon=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][+m[2]-1]; return `${+m[3]} ${mon} ${m[1]}`; }
+
+/* ---------- icons ---------- */
+const I = {
+  refresh:'<svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>',
+  today:'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><rect x="7" y="13" width="4" height="4" rx=".5"/></svg>',
+  bank:'<svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>',
+  saved:'<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg>',
+  savedOn:'<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z" fill="currentColor"/></svg>',
+  check:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.8"/></svg>',
+  checkOn:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="currentColor" stroke="none"/><path d="M8 12.5l2.7 2.7L16 9.8" stroke="#121110"/></svg>',
+  back:'<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+  chev:'<svg viewBox="0 0 24 24" class="chev"><path d="M6 9l6 6 6-6"/></svg>',
+  link:'<svg viewBox="0 0 24 24" style="width:18px;height:18px;vertical-align:-3px"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>'
+};
+
+/* ---------- state ---------- */
+let cards = [], tab = "today", err = "", loading = false, cachedAt = store.get("cab.cachedAt","");
+let bank = {q:"",date:"All",subject:"All",prio:"All"};
+const collapsed = {};
+
+function setCards(text){
+  cards = parseCSV(text).filter(c=>c.headline).map(c=>{ const s=subj(c.subject); c._s=s; c.id=c.id||(c.date+"|"+c.headline); return c; });
+}
+async function load(force){
+  const cached = store.get("cab.csv","");
+  if (cached && !cards.length) { setCards(cached); render(); }
+  loading=true; render();
+  try{
+    const r = await fetch(CSV_URL+"&t="+Date.now(), {cache:"no-store"});
+    if (!r.ok) throw new Error("HTTP "+r.status);
+    const t = await r.text();
+    setCards(t); store.set("cab.csv",t); cachedAt=new Date().toISOString(); store.set("cab.cachedAt",cachedAt); err="";
+  }catch(e){ err = cached ? "Offline: showing cards saved on this phone." : "Could not load cards. Check internet and tap refresh."; }
+  loading=false; render();
+}
+
+/* ---------- views ---------- */
+function rowHTML(c){
+  const vh = c.priority==="VERY HIGH";
+  return `<div class="row ${revised.has(c.id)?"done":""}" style="--edge:${c._s.color}" data-open="${esc(c.id)}">
+    <div class="meta"><span class="dot" style="background:${c._s.color}"></span><span style="color:${c._s.color}">${esc(c._s.name.toUpperCase())}</span> · <span class="${vh?"p-vh":""}">${esc(c.priority)}</span></div>
+    <h3>${md(c.headline)}</h3>
+    <div class="rowfoot"><span>${fmtDate(c.date)}</span><span class="sp"></span>
+      <button class="iconbtn ${saved.has(c.id)?"on":""}" data-save="${esc(c.id)}" aria-label="Save">${saved.has(c.id)?I.savedOn:I.saved}</button>
+      <button class="iconbtn ${revised.has(c.id)?"ok":""}" data-done="${esc(c.id)}" aria-label="Revised">${revised.has(c.id)?I.checkOn:I.check}</button>
+    </div></div>`;
+}
+function groupBySubject(list){
+  const g={}; list.forEach(c=>{ (g[c._s.name]=g[c._s.name]||{s:c._s,items:[]}).items.push(c); });
+  return Object.values(g).sort((a,b)=>a.s.order-b.s.order).map(x=>{ x.items.sort((a,b)=>(PRANK[b.priority]||0)-(PRANK[a.priority]||0)||String(b.added_ist).localeCompare(String(a.added_ist))); return x; });
+}
+function groupsHTML(list, keyPrefix){
+  return groupBySubject(list).map(g=>{ const k=keyPrefix+g.s.name; return `<div class="group ${collapsed[k]?"closed":""}"><button class="ghead" data-coll="${esc(k)}"><span class="dot" style="background:${g.s.color}"></span>${esc(g.s.name.toUpperCase())} · ${g.items.length}${I.chev}</button><div class="rows">${g.items.map(rowHTML).join("")}</div></div>`; }).join("");
+}
+function todayList(){
+  const latest = cards.map(c=>String(c.added_ist||"").slice(0,10)).filter(Boolean).sort().pop();
+  return {latest, list: latest ? cards.filter(c=>String(c.added_ist||"").startsWith(latest)) : []};
+}
+function viewToday(){
+  const {latest,list} = todayList();
+  const done = list.filter(c=>revised.has(c.id)).length;
+  return `<header class="top"><div><h1>Today</h1><div class="sub">${latest?fmtDate(latest):""}${loading?" · updating…":""}</div></div><button class="iconbtn" data-refresh aria-label="Refresh">${I.refresh}</button></header>
+  ${err?`<div class="banner">${esc(err)}</div>`:""}
+  ${list.length?`<div class="progress"><div class="sub">${done} of ${list.length} revised</div><div class="bar"><i style="width:${list.length?done/list.length*100:0}%"></i></div></div>
+  <button class="primary" data-study="today">Start revision</button>${groupsHTML(list,"t:")}`:`<div class="empty">${loading?"Loading cards…":"No cards yet."}</div>`}
+  <div class="ver">${VERSION}</div>`;
+}
+function viewBank(){
+  const dates = [...new Set(cards.map(c=>c.date).filter(Boolean))].sort().reverse();
+  const subs = SUBJECTS.map(s=>s[0]).filter(n=>cards.some(c=>c._s.name===n));
+  const q = bank.q.toLowerCase();
+  const list = cards.filter(c=>(bank.date==="All"||c.date===bank.date)&&(bank.subject==="All"||c._s.name===bank.subject)&&(bank.prio==="All"||c.priority===bank.prio)&&(!q||plain(c.headline+" "+c.facts+" "+c.traps+" "+c.tag).toLowerCase().includes(q)));
+  const byDate={}; list.forEach(c=>(byDate[c.date||"Undated"]=byDate[c.date||"Undated"]||[]).push(c));
+  const chip=(k,v,label)=>`<button class="chip ${bank[k]===v?"sel":""}" data-f="${k}" data-v="${esc(v)}">${esc(label||v)}</button>`;
+  return `<header class="top"><div><h1>Bank</h1><div class="sub">${list.length} cards</div></div><button class="iconbtn" data-refresh>${I.refresh}</button></header>
+  <input class="search" id="q" placeholder="Search cards, traps, tags" value="${esc(bank.q)}">
+  <div class="chips">${chip("date","All","All dates")}${dates.map(d=>chip("date",d,fmtDate(d))).join("")}</div>
+  <div class="chips">${chip("subject","All","All subjects")}${subs.map(s=>chip("subject",s)).join("")}</div>
+  <div class="chips">${["All","VERY HIGH","HIGH","MEDIUM"].map(p=>chip("prio",p,p==="All"?"All priorities":p)).join("")}</div>
+  ${Object.keys(byDate).sort().reverse().map(d=>`<div class="datehead">${fmtDate(d)}</div>${groupsHTML(byDate[d],"b:"+d+":")}`).join("")||`<div class="empty">No cards match.</div>`}
+  <div class="ver">${VERSION}</div>`;
+}
+function viewSaved(){
+  const s = cards.filter(c=>saved.has(c.id)), a = cards.filter(c=>again.has(c.id));
+  return `<header class="top"><div><h1>Saved</h1><div class="sub">${s.length} saved · ${a.length} to revise again</div></div></header>
+  ${a.length?`<div class="group"><div class="ghead" style="color:var(--red)">REVISE AGAIN · ${a.length}</div>${a.map(rowHTML).join("")}<button class="primary" data-study="again">Revise these</button></div>`:""}
+  ${s.length?`<div class="group"><div class="ghead">SAVED · ${s.length}</div>${s.map(rowHTML).join("")}</div>`:""}
+  ${!s.length&&!a.length?`<div class="empty">Tap the bookmark on any card to keep it here.</div>`:""}
+  <div class="ver">${VERSION}</div>`;
+}
+function render(){
+  const app=document.getElementById("app");
+  const y=window.scrollY;
+  app.innerHTML = tab==="today"?viewToday():tab==="bank"?viewBank():viewSaved();
+  window.scrollTo(0,y);
+  document.getElementById("tabs").innerHTML = [["today","Today",I.today],["bank","Bank",I.bank],["saved","Saved",I.saved]].map(([k,l,ic])=>`<button class="${tab===k?"sel":""}" data-tab="${k}">${ic}<span>${l}</span><span class="pip"></span></button>`).join("");
+  const q=document.getElementById("q"); if(q){ q.oninput=e=>{ bank.q=e.target.value; const pos=e.target.selectionStart; render(); const n=document.getElementById("q"); n.focus(); n.setSelectionRange(pos,pos); }; }
+}
+
+/* ---------- detail sheet ---------- */
+function openCard(id){
+  const c = cards.find(x=>x.id===id); if(!c) return;
+  const vh = c.priority==="VERY HIGH";
+  const sh=document.getElementById("sheet");
+  sh.innerHTML = `<div class="grab"></div>
+   <div class="dhead"><span class="dot" style="background:${c._s.color}"></span><span class="meta"><span style="color:${c._s.color}">${esc(c._s.name.toUpperCase())}</span> · <span class="${vh?"p-vh":""}">${esc(c.priority)}</span></span><span class="sp"></span>
+   <button class="iconbtn ${saved.has(c.id)?"on":""}" data-save="${esc(c.id)}">${saved.has(c.id)?I.savedOn:I.saved}</button>
+   <button class="iconbtn ${revised.has(c.id)?"ok":""}" data-done="${esc(c.id)}">${revised.has(c.id)?I.checkOn:I.check}</button></div>
+   <h2>${md(c.headline)}</h2><div class="date">${fmtDate(c.date)}${c.tag?" · "+esc(c.tag):""}</div>
+   <div class="sec">KEY FACTS</div>${factsHTML(c.facts)}
+   ${c.traps?`<div class="sec">TRAP FACTS</div>${trapsHTML(c.traps)}`:""}
+   ${c.depth_traps?`<div class="sec">DEEPER TRAPS</div>${trapsHTML(c.depth_traps)}`:""}
+   ${c.pyq?`<div class="sec" style="color:var(--grey)">PYQ</div><div class="pyq">${md(c.pyq)}</div>`:""}
+   ${c.url?`<a class="srcbtn" href="${esc(c.url)}" target="_blank" rel="noopener">${I.link} Source: ${esc(c.source||"open")}</a>`:""}
+   ${c.qa?`<div class="qa">Check: ${esc(c.qa)}</div>`:""}`;
+  sh.scrollTop=0; sh.classList.add("open"); document.getElementById("scrim").classList.add("open");
+  history.pushState({sheet:1},"");
+}
+function closeSheet(){ document.getElementById("sheet").classList.remove("open"); document.getElementById("scrim").classList.remove("open"); }
+
+/* ---------- study mode ---------- */
+let st = {list:[],i:0,show:false};
+function openStudy(kind){
+  const list = kind==="again" ? cards.filter(c=>again.has(c.id)) : groupBySubject(todayList().list).flatMap(g=>g.items);
+  if (!list.length) return;
+  st={list,i:Math.max(0,list.findIndex(c=>!revised.has(c.id))),show:false};
+  document.getElementById("study").classList.add("open"); renderStudy(); history.pushState({study:1},"");
+}
+function renderStudy(){
+  const c = st.list[st.i], el=document.getElementById("study");
+  if (!c){ el.classList.remove("open"); render(); return; }
+  el.innerHTML = `<div class="stop"><button class="iconbtn" data-sclose>${I.back}</button><span class="sub">${st.i+1} / ${st.list.length}</span><span class="sp"></span>
+    <button class="iconbtn ${saved.has(c.id)?"on":""}" data-save="${esc(c.id)}">${saved.has(c.id)?I.savedOn:I.saved}</button></div>
+   <div class="sbody" id="sbody"><div class="meta"><span class="dot" style="background:${c._s.color}"></span><span style="color:${c._s.color}">${esc(c._s.name.toUpperCase())}</span> · <span class="${c.priority==="VERY HIGH"?"p-vh":""}">${esc(c.priority)}</span></div>
+   <h2 style="font-family:var(--serif);font-size:23px;line-height:1.32;margin:10px 0 4px">${md(c.headline)}</h2><div class="date">${fmtDate(c.date)}</div>
+   <div class="sec">KEY FACTS</div>${factsHTML(c.facts)}
+   ${st.show?`${c.traps?`<div class="sec">TRAP FACTS</div>${trapsHTML(c.traps)}`:""}${c.pyq?`<div class="sec" style="color:var(--grey)">PYQ</div><div class="pyq">${md(c.pyq)}</div>`:""}`:`<button class="reveal" data-reveal style="width:100%">Tap to reveal traps</button>`}</div>
+   <div class="sbtns"><button data-again>Revise again</button><button class="go" data-got>Got it</button></div>`;
+  document.getElementById("sbody").scrollTop=0;
+}
+
+/* ---------- events ---------- */
+document.addEventListener("click", e=>{
+  const t = e.target.closest("[data-tab],[data-save],[data-done],[data-open],[data-coll],[data-refresh],[data-f],[data-study],[data-sclose],[data-reveal],[data-again],[data-got]");
+  if (!t) return;
+  const d=t.dataset;
+  if (d.tab){ tab=d.tab; window.scrollTo(0,0); render(); return; }
+  if (d.save!==undefined){ e.stopPropagation(); saved.has(d.save)?saved.delete(d.save):saved.add(d.save); persist(); refreshOpen(d.save); return; }
+  if (d.done!==undefined){ e.stopPropagation(); revised.has(d.done)?revised.delete(d.done):(revised.add(d.done),again.delete(d.done)); persist(); refreshOpen(d.done); return; }
+  if (d.coll){ collapsed[d.coll]=!collapsed[d.coll]; render(); return; }
+  if (d.refresh!==undefined){ load(true); return; }
+  if (d.f){ bank[d.f]=d.v; render(); return; }
+  if (d.study){ openStudy(d.study); return; }
+  if (d.sclose!==undefined){ history.back(); return; }
+  if (d.reveal!==undefined){ st.show=true; renderStudy(); return; }
+  if (d.again!==undefined){ const c=st.list[st.i]; again.add(c.id); revised.delete(c.id); persist(); st.i++; st.show=false; renderStudy(); return; }
+  if (d.got!==undefined){ const c=st.list[st.i]; revised.add(c.id); again.delete(c.id); persist(); st.i++; st.show=false; renderStudy(); return; }
+  if (d.open){ openCard(d.open); return; }
+});
+function refreshOpen(id){ render(); if (document.getElementById("sheet").classList.contains("open")) { const y=document.getElementById("sheet").scrollTop; openCardInPlace(id); document.getElementById("sheet").scrollTop=y; } if (document.getElementById("study").classList.contains("open")) renderStudy(); }
+function openCardInPlace(id){ const push=history.pushState; history.pushState=()=>{}; openCard(id); history.pushState=push; }
+document.getElementById("scrim").onclick=()=>history.back();
+window.addEventListener("popstate",()=>{ if (document.getElementById("study").classList.contains("open")){ document.getElementById("study").classList.remove("open"); render(); } else closeSheet(); });
+// swipe down to close sheet
+(()=>{ const sh=document.getElementById("sheet"); let y0=null; sh.addEventListener("touchstart",e=>{ y0 = sh.scrollTop<=0 ? e.touches[0].clientY : null; },{passive:true}); sh.addEventListener("touchend",e=>{ if(y0!==null && e.changedTouches[0].clientY-y0>90) history.back(); y0=null; }); })();
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible" && cachedAt && Date.now()-new Date(cachedAt).getTime()>30*60*1000) load(); });
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
+render(); load();
+</script>
+</body>
+</html>

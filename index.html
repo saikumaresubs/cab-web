@@ -81,7 +81,9 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 .opt{display:flex;align-items:center;gap:10px;width:100%;padding:11px 12px;border-radius:12px;font-size:15px;text-align:left}
 .opt:active,.opt.sel{background:var(--raised)}
 .opt.sel{color:var(--amber);font-weight:600}
-.opt .n{margin-left:auto;color:var(--t3);font-size:13px;font-weight:400}
+.opt .n{margin-left:auto;color:var(--t2);font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.opt .n small{color:var(--t3);font-size:12px;font-weight:400}
+.opt.sel .n{color:var(--amber)}
 .cal{width:100%}
 .calh{display:flex;align-items:center;padding:2px 2px 8px}
 .calh b{flex:1;text-align:center;font-family:var(--serif);font-size:17px;font-weight:600}
@@ -613,15 +615,18 @@ function openPop(kind,btn){
 function closePop(){ popKind=null; document.getElementById("pop").classList.remove("open"); document.getElementById("popscrim").classList.remove("open"); document.querySelectorAll(".fpill.open").forEach(b=>b.classList.remove("open")); }
 function popHTML(kind){
   const inOther=k=>cards.filter(c=>(k==="date"||bank.date==="All"||c.date===bank.date)&&(k==="subject"||bank.subject==="All"||c._s.name===bank.subject)&&(k==="prio"||bank.prio==="All"||c.priority===bank.prio));
+  // count column: total cards; when another filter is on, "shown of total"
+  const num=(n,t)=> n===t ? `${t}` : `${n} <small>of ${t}</small>`;
   if(kind==="subject"){
     const base=inOther("subject");
-    return `<button class="opt ${bank.subject==="All"?"sel":""}" data-f="subject" data-v="All">All subjects<span class="n">${base.length}</span></button>`+
-      SUBJECTS.filter(s=>cards.some(c=>c._s.name===s[0])).map(s=>{ const n=base.filter(c=>c._s.name===s[0]).length;
-        return `<button class="opt ${bank.subject===s[0]?"sel":""}" data-f="subject" data-v="${esc(s[0])}"><span class="dot" style="background:${s[1]}"></span>${esc(s[0])}<span class="n">${n}</span></button>`; }).join("");
+    return `<button class="opt ${bank.subject==="All"?"sel":""}" data-f="subject" data-v="All">All subjects<span class="n">${num(base.length,cards.length)}</span></button>`+
+      SUBJECTS.filter(s=>cards.some(c=>c._s.name===s[0])).map(s=>{ const n=base.filter(c=>c._s.name===s[0]).length, t=cards.filter(c=>c._s.name===s[0]).length;
+        return `<button class="opt ${bank.subject===s[0]?"sel":""}" data-f="subject" data-v="${esc(s[0])}"><span class="dot" style="background:${s[1]}"></span>${esc(s[0])}<span class="n">${num(n,t)}</span></button>`; }).join("");
   }
   if(kind==="prio"){
     const base=inOther("prio");
-    return ["All","VERY HIGH","HIGH","MEDIUM"].map(p=>`<button class="opt ${bank.prio===p?"sel":""}" data-f="prio" data-v="${p}">${p==="All"?"All priorities":cap(p)}<span class="n">${p==="All"?base.length:base.filter(c=>c.priority===p).length}</span></button>`).join("");
+    return ["All","VERY HIGH","HIGH","MEDIUM"].map(p=>{ const n=p==="All"?base.length:base.filter(c=>c.priority===p).length, t=p==="All"?cards.length:cards.filter(c=>c.priority===p).length;
+      return `<button class="opt ${bank.prio===p?"sel":""}" data-f="prio" data-v="${p}">${p==="All"?"All priorities":cap(p)}<span class="n">${num(n,t)}</span></button>`; }).join("");
   }
   // calendar: days with cards are bold with a dot; others are dimmed and not tappable
   const base=inOther("date"), cnt={}; base.forEach(c=>{ if(c.date) cnt[c.date]=(cnt[c.date]||0)+1; });

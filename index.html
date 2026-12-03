@@ -198,7 +198,7 @@ b{font-weight:700}
 <div class="edge L" id="edgeL"></div><div class="edge R" id="edgeR"></div>
 
 <script>
-const VERSION = "Web v1.7 · 4 Dec 2026";
+const VERSION = "Web v1.8 · 4 Dec 2026";
 const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRPeCfDIRUCQaHNgzPtf1_DamnWkda34CKP63hmw4eXcZrLI2Zk2EjlVk2tIvC1KpO6YGWOahGGgQFV/pub?gid=1757907501&single=true&output=csv";
 
 /* ---------- subjects ---------- */
@@ -329,16 +329,18 @@ async function load(force){
 }
 
 /* ---------- pictures: Wikipedia + map tiles ---------- */
-// visual spec (sheet column T): map:<title>@zoom | pic:<title> | pair:<title>|<title>
+// visual spec (sheet column T): map:<title>@zoom | pic:<title>[~hint,hint] | pair:<title>[~hints]|<title>[~hints]
+// hints = words the PICTURE itself must show (e.g. pic:Toda Embroidery~embroidery,shawl)
 function visOf(c){ if(c.visual) return c.visual; const s=c.story?cards.find(x=>x.story===c.story&&x.visual):null; return s?s.visual:""; }
 function parseVis(v){
   v=String(v||"").trim(); let m;
   if((m=v.match(/^map:(.+?)(?:@(\d{1,2}))?$/))) return {kind:"map",titles:[m[1].trim()],z:Math.min(9,Math.max(2,+(m[2]||5)))};
-  if((m=v.match(/^pic:(.+)$/))) return {kind:"pic",titles:[m[1].trim()]};
-  if((m=v.match(/^pair:(.+?)\|(.+)$/))) return {kind:"pair",titles:[m[1].trim(),m[2].trim()]};
+  const th=x=>{ const [t,h]=x.split("~"); return {t:t.trim(),h:(h||"").split(",").map(z=>z.trim()).filter(Boolean)}; };
+  if((m=v.match(/^pic:(.+)$/))){ const a=th(m[1]); return {kind:"pic",titles:[a.t],hints:[a.h]}; }
+  if((m=v.match(/^pair:(.+?)\|(.+)$/))){ const a=th(m[1]), b=th(m[2]); return {kind:"pair",titles:[a.t,b.t],hints:[a.h,b.h]}; }
   return null;
 }
-const WIKI = store.get("cab.wiki",{}); // title -> {t,lat,lon,img,w,h,d,ok,ts}
+const WIKI = store.get("cab.wiki2",{}); // title -> {t,lat,lon,img,w,h,d,ok,ts}
 const wikiWait = {};
 const PERSON = /\b(born|politician|actor|actress|singer|musician|poet|writer|author|activist|cricketer|footballer|player|judge|jurist|businessman|businesswoman|scientist|composer|director|lyricist|journalist|minister|officer|monarch|king of|queen of|saint)\b|\(\d{4}\s*[–-]\s*\d{4}\)/i;
 function variants(t){ const sc=t.charAt(0).toUpperCase()+t.slice(1).toLowerCase(), tc=t.replace(/(^|[\s(-])([a-z])/g,(m,a,b)=>a+b.toUpperCase()); return [...new Set([t,tc,sc])]; }
@@ -348,7 +350,7 @@ function wikiFetch(titles){
   const all=Promise.all(titles.map(t=>wikiWait[t]||Promise.resolve()));
   for(let i=0;i<need.length;i+=40){
     const chunk=need.slice(i,i+40);
-    const u="https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&redirects=1&prop=coordinates%7Cpageimages%7Cdescription%7Cpageprops&ppprop=disambiguation&piprop=thumbnail&pithumbsize=800&titles="+encodeURIComponent(chunk.join("|"));
+    const u="https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&redirects=1&prop=coordinates%7Cpageimages%7Cdescription%7Cpageprops&ppprop=disambiguation&piprop=thumbnail%7Cname&pithumbsize=800&titles="+encodeURIComponent(chunk.join("|"));
     const pr=fetch(u).then(r=>r.json()).then(j=>{
       const q=j.query||{}, alias={};
       (q.normalized||[]).forEach(n=>alias[n.from]=n.to); (q.redirects||[]).forEach(n=>alias[n.from]=n.to);
@@ -356,8 +358,8 @@ function wikiFetch(titles){
       chunk.forEach(t=>{ let f=t, k=0; while(alias[f]&&k++<3) f=alias[f]; const pg=byT[f]||{};
         const ok=!pg.missing && !pg.invalid && !(pg.pageprops&&"disambiguation" in pg.pageprops);
         const co=(pg.coordinates||[])[0]||{}, th=pg.thumbnail||{};
-        WIKI[t]={t:pg.title||t,ok,lat:co.lat,lon:co.lon,img:th.source||"",w:th.width,h:th.height,d:pg.description||"",ts:Date.now()}; });
-      store.set("cab.wiki",WIKI);
+        WIKI[t]={t:pg.title||t,ok,lat:co.lat,lon:co.lon,img:th.source||"",file:pg.pageimage||"",d:pg.description||"",ts:Date.now()}; });
+      store.set("cab.wiki2",WIKI);
     }).catch(()=>{}).finally(()=>chunk.forEach(t=>delete wikiWait[t]));
     chunk.forEach(t=>wikiWait[t]=pr);
   }
@@ -382,7 +384,66 @@ function mapHTML(lat,lon,z,W,H){
   }
   return `<div class="tiles">${out.join("")}${lbl.join("")}</div><div class="pin"></div>`;
 }
-function picOK(w){ return w&&w.ok&&w.img&&!PERSON.test(w.d||""); }
+/* ---------- picture intelligence ----------
+   The article's first image is often NOT the subject (Toda Embroidery leads with a portrait of a Toda man).
+   So every candidate image is judged on its own Commons record (file name, description, categories, type, size):
+   1. reject people, logos/flags/emblems, posters, stamps, tiny images, and (unless asked) maps/diagrams;
+   2. it must show the subject: match the hint words (or, without hints, the article's own words);
+   3. try the article's lead image first, then search Wikimedia Commons; best score wins; nothing passes = no picture. */
+const PICK = store.get("cab.pick1",{});
+const STOPW = new Set("the and of in on for to a an at by with from india indian new old first".split(" "));
+const normT = x => String(x||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+const NEG_PERSON = /\b(man|men|woman|women|boy|boys|girl|girls|child|children|kid|person|persons|portrait|portraits|headman|chief|priest|king|queen|prince|princess|minister|president|governor|actor|actress|singer|dancer|politician|leader|selfie|family|couple|bust|statue|mr|mrs|ms|dr|shri|smt|sri|crew|astronaut|astronauts|cosmonaut|taikonaut|team|delegation|ceremony|meeting|inauguration|inaugurates|felicitation|signing|visit|visits|wearing|portrait photograph)\b/;
+const NEG_JUNK = /\b(logo|logos|icon|flag|flags|coat of arms|emblem|seal|insignia|mission patch|patch|signature|stamp|postage|banknote|coin|screenshot|poster|cartoon|caricature|clip ?art)\b/;
+const NEG_MAP = /\b(map|locator|location map|blank map|diagram|chart|graph|schematic)\b/;
+const CAT_PERSON = /portrait|^(men|women|people|males|females|boys|girls)\b|people of|\bpeople$|unidentified|photographs of (men|women|people)/;
+function toks(x){ return normT(x).split(/[^a-z0-9]+/).filter(w=>w.length>2&&!STOPW.has(w)&&!/^\d+$/.test(w)); }
+function commons(params){
+  const u="https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&prop=imageinfo&iiprop=url%7Csize%7Cmime%7Cextmetadata&iiurlwidth=800&iiextmetadatafilter=ImageDescription%7CObjectName%7CCategories&"+params;
+  return fetch(u).then(r=>r.json()).then(j=>((j.query||{}).pages||[]).filter(p=>p.imageinfo&&p.imageinfo[0])).catch(()=>[]);
+}
+function judge(pg, titleToks, hints, isLead){
+  const ii=pg.imageinfo[0], md=ii.extmetadata||{}, val=k=>String((md[k]||{}).value||"").replace(/<[^>]+>/g," ");
+  const name=normT(String(pg.title||"").replace(/^File:/,"").replace(/\.[a-z0-9]+$/i,"").replace(/_/g," "));
+  const desc=normT(val("ImageDescription")+" "+val("ObjectName")), cats=val("Categories").split("|").map(c=>normT(c).trim()).filter(Boolean);
+  const text=name+" "+desc, all=text+" "+cats.join(" ");
+  const wantsDiagram = hints.some(h=>/map|diagram|chart/.test(normT(h)));
+  if(!/^image\/(jpeg|png|webp|gif)$/.test(ii.mime) && !(wantsDiagram && ii.mime==="image/svg+xml")) return -1;
+  if((ii.width||0)<320) return -1;
+  // the subject's own name never counts as a 'person' word (king cobra, queen conch, monarch butterfly)
+  const own=new RegExp("\\b("+titleToks.concat(hints.map(normT)).map(w=>w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join("|")+")\\b","g");
+  const neg=titleToks.length?text.replace(own," "):text;
+  if(NEG_PERSON.test(neg) || cats.some(c=>CAT_PERSON.test(c.replace(own," ").trim()))) return -1;      // never a person
+  if(NEG_JUNK.test(neg)) return -1;                                              // never a logo, flag, poster…
+  if(!wantsDiagram && NEG_MAP.test(name)) return -1;                              // maps/diagrams only when asked
+  const hit=w=>new RegExp("\\b"+w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).test(all);
+  const hs=hints.map(normT).filter(h=>hit(h)).length, ts=titleToks.filter(hit).length;
+  if(hints.length && hs<1) return -1;                                             // must show what the hint asks for
+  if(!hints.length && !isLead && ts<Math.min(2,titleToks.length)) return -1;      // search results must name the subject
+  return hs*3 + ts + (isLead?.5:0) + Math.min(1,(ii.width||0)/2000);
+}
+function pickImage(title, hints){
+  hints=hints||[]; const key=title+"~"+hints.join(",");
+  const c=PICK[key]; if(c && Date.now()-c.ts<30*864e5) return Promise.resolve(c.none?null:c);
+  if(pickImage.wait[key]) return pickImage.wait[key];
+  const p=wikiFetch([title]).then(async ws=>{
+    const w=ws[0]; if(!w||!w.ok||PERSON.test(w.d||"")) return null;         // the article itself is about a person
+    const tt=toks(w.t); let best=null, bs=-1;
+    const consider=(pg,lead)=>{ const sc=judge(pg,tt,hints,lead); if(sc>bs){ bs=sc; best=pg; } };
+    if(w.file) (await commons("titles="+encodeURIComponent("File:"+w.file))).forEach(pg=>consider(pg,true));
+    if(bs<0){
+      const qs=[...new Set([hints.length?w.t+" "+hints[0]:w.t, w.t])];
+      for(const q of qs){ (await commons("generator=search&gsrnamespace=6&gsrlimit=20&gsrsearch="+encodeURIComponent(q))).forEach(pg=>consider(pg,false)); if(bs>=0) break; }
+    }
+    if(bs<0) return null;
+    const ii=best.imageinfo[0], md=ii.extmetadata||{};
+    return {src:ii.thumburl||ii.url, full:(ii.width>1600&&ii.thumburl)?ii.thumburl.replace(/\/\d+px-/,"/1600px-"):ii.url, t:w.t, d:w.d, file:String(best.title).replace(/^File:/,""),
+            cap:String((md.ObjectName||{}).value||"").replace(/<[^>]+>/g,"").slice(0,80)};
+  }).then(r=>{ PICK[key]=r?Object.assign({ts:Date.now()},r):{none:1,ts:Date.now()}; store.set("cab.pick1",PICK); delete pickImage.wait[key]; return r; },
+          ()=>{ delete pickImage.wait[key]; return null; });
+  pickImage.wait[key]=p; return p;
+}
+pickImage.wait={};
 function wikiLink(w){ return "https://en.wikipedia.org/wiki/"+encodeURIComponent(String(w.t).replace(/ /g,"_")); }
 function visSlot(c,where){ // where: "top" = map/pic slot, "traps" = look-alike pair
   const v=parseVis(visOf(c)); if(!v) return "";
@@ -401,12 +462,13 @@ function hydrate(root){
         const w=ws[0]; if(!w||!w.ok||w.lat==null){ el.remove(); return; }
         const W=el.clientWidth||340, H=Math.min(176,innerHeight*.3);
         el.innerHTML=`<div class="vbox map" data-lb="map" data-lat="${w.lat}" data-lon="${w.lon}" data-z="${v.z}">${mapHTML(w.lat,w.lon,v.z,W,H)}</div><div class="vcap"><span>${esc(w.t)}</span><span class="sp" style="flex:1"></span><span>${TILE_ATTR}</span></div>`;
-      } else if(v.kind==="pic"){
-        const w=ws[0]; if(!picOK(w)){ el.remove(); return; }
-        el.innerHTML=`<div class="vbox pic" data-lb="pic" data-src="${esc(w.img)}" data-t="${esc(w.t)}"><img class="ph" alt="${esc(w.t)}" src="${esc(w.img)}" onload="this.classList.add('in')"></div><div class="vcap"><a href="${wikiLink(w)}" target="_blank" rel="noopener">${esc(w.t)} · Wikimedia Commons via Wikipedia</a></div>`;
       } else {
-        if(!ws.every(picOK)){ el.remove(); return; }
-        el.innerHTML=`<div class="vpair">${ws.map(w=>`<div><div class="vbox pic" data-lb="pic" data-src="${esc(w.img)}" data-t="${esc(w.t)}"><img class="ph" alt="${esc(w.t)}" src="${esc(w.img)}" onload="this.classList.add('in')"></div><div class="nm">${esc(w.t)}</div><div class="ds">${esc(w.d)}</div></div>`).join("")}</div><div class="vcap"><span>Look-alikes · Wikimedia Commons via Wikipedia</span></div>`;
+        Promise.all(v.titles.map((t,i)=>pickImage(t,v.hints[i]))).then(ps=>{
+          if(ps.some(x=>!x)){ el.remove(); return; }
+          const box=x=>`<div class="vbox pic" data-lb="pic" data-src="${esc(x.full||x.src)}" data-t="${esc(x.t)}"><img class="ph" alt="${esc(x.t)}" src="${esc(x.src)}" onload="this.classList.add('in')"></div>`;
+          if(v.kind==="pic") el.innerHTML=`${box(ps[0])}<div class="vcap"><a href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(ps[0].file)}" target="_blank" rel="noopener">${esc(ps[0].t)} · Wikimedia Commons</a></div>`;
+          else el.innerHTML=`<div class="vpair">${ps.map(x=>`<div>${box(x)}<div class="nm">${esc(x.t)}</div><div class="ds">${esc(x.d)}</div></div>`).join("")}</div><div class="vcap"><span>Look-alikes · Wikimedia Commons</span></div>`;
+        });
       }
     });
   });
@@ -418,9 +480,10 @@ function thumbHTML(c){
 function fillThumb(el){
   const v=parseVis(decodeURIComponent(el.dataset.vt)); if(!v) return;
   const ws=v.titles.map(t=>{ const vs=variants(t).map(x=>WIKI[x]); if(vs.some(x=>!x)) return null; return vs.find(w=>w.ok&&(w.img||w.lat!=null))||vs.find(w=>w.ok)||vs[0]; }); if(ws.some(w=>!w)) return; // not loaded yet
-  const ok = v.kind==="map" ? (ws[0].ok && ws[0].lat!=null) : ws.every(picOK);
-  if(!ok){ const r=el.closest(".row"); if(r) r.classList.remove("hasv"); el.remove(); return; }
-  if(v.kind!=="map" && !el.querySelector("img")) el.innerHTML=`<img alt="" src="${esc(ws[0].img)}">`;
+  const drop=()=>{ const r=el.closest(".row"); if(r) r.classList.remove("hasv"); el.remove(); };
+  if(v.kind==="map"){ if(!(ws[0].ok && ws[0].lat!=null)) drop(); return; }
+  if(el.dataset.busy||el.querySelector("img")) return; el.dataset.busy="1";
+  pickImage(v.titles[0],v.hints[0]).then(x=>{ if(!x){ drop(); return; } el.innerHTML=`<img alt="" src="${esc(x.src)}">`; });
 }
 /* lightbox */
 function openLB(box){
@@ -432,7 +495,7 @@ function openLB(box){
     lb.onclick=e=>{ const b=e.target.closest("[data-zm]"); if(b){ z=Math.min(14,Math.max(2,z+ +b.dataset.zm)); draw(); return; } if(e.target.closest("[data-lbx]")||e.target===lb) history.back(); };
     lb.classList.add("open"); draw();
   } else {
-    lb.innerHTML=`<div class="lbin"><img class="ph" alt="" src="${esc(box.dataset.src.replace(/\/\d+px-/,"/1280px-"))}" onerror="this.onerror=null;this.src='${esc(box.dataset.src)}'"></div><div class="lbbar"><span>${esc(box.dataset.t)} · Wikimedia Commons</span><span class="sp"></span><button data-lbx>Close</button></div>`;
+    lb.innerHTML=`<div class="lbin"><img class="ph" alt="" src="${esc(box.dataset.src)}"></div><div class="lbbar"><span>${esc(box.dataset.t)} · Wikimedia Commons</span><span class="sp"></span><button data-lbx>Close</button></div>`;
     lb.onclick=e=>{ if(e.target.closest("[data-lbx]")||e.target===lb||e.target.tagName==="IMG") history.back(); };
     lb.classList.add("open");
   }

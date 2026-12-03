@@ -1,5 +1,5 @@
 """Fetch the day's PIB (Delhi, English) release list and each release's text; write data/pib/latest.json."""
-import json, re, html, datetime, urllib.request, time
+import json, re, html, datetime, urllib.request, time, os
 UA = {"User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/124 Mobile Safari/537.36"}
 def get(url):
     req = urllib.request.Request(url, headers=UA)
@@ -10,7 +10,7 @@ def text(h):
     h = re.sub(r"(?i)<br\s*/?>|</p>|</li>|</h\d>", "\n", h)
     h = html.unescape(re.sub(r"<[^>]+>", " ", h))
     return re.sub(r"[ \t\r\f\v]+", " ", re.sub(r"\n\s*\n+", "\n", h)).strip()
-ist = datetime.datetime.utcnow() + datetime.timedelta(hours=5, minutes=30)
+ist = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=5, minutes=30)
 page = get("https://pib.gov.in/allRel.aspx?reg=3&lang=1")
 items, ministry = [], ""
 # ministry headings are <h3 class="font104">...</h3>; releases are <a ... PRID=NNN ...>title</a>
@@ -34,6 +34,7 @@ for it in items:
             it["error"] = str(e)[:120]
     time.sleep(0.5)
 out = {"date": ist.strftime("%Y-%m-%d"), "fetched_ist": ist.strftime("%Y-%m-%d %H:%M"), "count": len(items), "items": items}
+os.makedirs("data/pib", exist_ok=True)
 json.dump(out, open("data/pib/latest.json", "w"), ensure_ascii=False, indent=1)
 json.dump(out, open(f"data/pib/{out['date']}.json", "w"), ensure_ascii=False, indent=1)
 print(out["count"], "items;", sum(1 for i in items if i.get("text")), "with text")

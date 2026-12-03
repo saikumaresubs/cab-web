@@ -111,11 +111,14 @@ b{font-weight:700}
 .row.flash{animation:flash 1.1s ease}
 @keyframes flash{0%,40%{box-shadow:inset 0 0 0 1.5px var(--amber)}100%{box-shadow:inset 0 0 0 1.5px transparent}}
 .sheet{touch-action:pan-y}
-.pane{will-change:transform}
+.pane{will-change:transform;transform-origin:50% 40vh}
+.edge{position:fixed;top:0;bottom:0;width:3px;z-index:25;pointer-events:none;opacity:0;--sc:var(--amber);background:linear-gradient(180deg,transparent 0,var(--sc) 22%,var(--sc) 78%,transparent 100%);border-radius:2px;filter:drop-shadow(0 0 4px var(--sc)) drop-shadow(0 0 12px var(--sc)) drop-shadow(0 0 28px var(--sc)) saturate(1.4) brightness(1.25)}
+.edge.L{left:0}.edge.R{right:0}
+.edge.fade{transition:opacity .55s ease}
 .pos{font-size:12px;font-weight:700;letter-spacing:.06em;color:var(--t3);font-variant-numeric:tabular-nums;padding:0 4px}
 .sbody{touch-action:pan-y;will-change:transform}
-.sbody.enter{animation:enter .28s cubic-bezier(.2,.8,.2,1)}
-@keyframes enter{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
+.sbody.enter{animation:enter .38s cubic-bezier(.16,1,.3,1);transform-origin:50% 0}
+@keyframes enter{from{opacity:0;transform:perspective(1100px) translateZ(-90px) rotateX(7deg) translateY(16px)}to{opacity:1;transform:none}}
 .stamp{position:absolute;top:calc(64px + env(safe-area-inset-top));padding:4px 12px;border:2px solid;border-radius:10px;font-weight:800;font-size:15px;letter-spacing:.12em;opacity:0;pointer-events:none;z-index:2}
 .stamp.got{left:22px;color:var(--green);transform:rotate(-8deg)}
 .stamp.ag{right:22px;color:var(--red);transform:rotate(8deg)}
@@ -137,9 +140,10 @@ b{font-weight:700}
 <div class="sheet" id="sheet"></div>
 <div class="study" id="study"></div>
 <div class="toast" id="toast"></div>
+<div class="edge L" id="edgeL"></div><div class="edge R" id="edgeR"></div>
 
 <script>
-const VERSION = "Web v1.3 · 4 Dec 2026";
+const VERSION = "Web v1.4 · 4 Dec 2026";
 const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRPeCfDIRUCQaHNgzPtf1_DamnWkda34CKP63hmw4eXcZrLI2Zk2EjlVk2tIvC1KpO6YGWOahGGgQFV/pub?gid=1757907501&single=true&output=csv";
 
 /* ---------- subjects ---------- */
@@ -436,26 +440,42 @@ hdrag(document.getElementById("app"),{
 let nav={ids:[],i:-1};
 function navFrom(){ const ids=[]; document.querySelectorAll("#app [data-open]").forEach(e=>{ if(e.offsetParent!==null && !ids.includes(e.dataset.open)) ids.push(e.dataset.open); }); return ids; }
 let sheetBusy=false;
+/* edge light: a thin glow on the side the next card comes from, in its subject colour */
+function edge(side,o,color,fade){
+  const e=document.getElementById(side>0?"edgeR":"edgeL"), other=document.getElementById(side>0?"edgeL":"edgeR");
+  if(RM) o=0;
+  if(color) e.style.setProperty("--sc",color);
+  e.classList.toggle("fade",!!fade); other.classList.toggle("fade",!!fade);
+  const top=document.getElementById("study").classList.contains("open")?0:document.getElementById("sheet").getBoundingClientRect().top+14;
+  e.style.top=other.style.top=top+"px";
+  e.style.opacity=o; other.style.opacity=0;
+}
+function edgeFlash(side,color){ edge(side,1,color,false); requestAnimationFrame(()=>requestAnimationFrame(()=>edge(side,0,null,true))); }
+function colorOf(id){ const c=cards.find(x=>x.id===id); return c?c._s.color:null; }
 function sheetGo(dir, fromDx=0){
   const pane=document.getElementById("pane"), sh=document.getElementById("sheet"), j=nav.i+dir;
   if(sheetBusy||!pane) return;
   if(j<0||j>=nav.ids.length){ anim(pane,{transform:"translateX(0)",opacity:1},T(300)); if(fromDx===0){ anim(pane,{transform:`translateX(${-dir*18}px)`},T(90)); setTimeout(()=>anim(pane,{transform:"translateX(0)"},T(260)),T(90)); } toast(dir>0?"Last card":"First card"); return; }
   sheetBusy=true; buzz(6);
   const w=sh.offsetWidth;
-  anim(pane,{transform:`translateX(${-dir*w}px)`,opacity:0},T(170),"cubic-bezier(.4,0,1,1)");
+  // out: turn away and sink back · in: swing forward from the same depth
+  anim(pane,{transform:`perspective(1100px) translateX(${-dir*w*.42}px) rotateY(${-dir*24}deg) scale(.9)`,opacity:0},T(190),"cubic-bezier(.5,0,.75,0)");
+  edgeFlash(dir,colorOf(nav.ids[j]));
   setTimeout(()=>{
     openCardInPlace(nav.ids[j]); sh.scrollTop=0;
     const p=document.getElementById("pane");
-    anim(p,{transform:`translateX(${dir*w*.35}px)`,opacity:0},0); void p.offsetWidth;
-    anim(p,{transform:"translateX(0)",opacity:1},T(280));
+    anim(p,{transform:`perspective(1100px) translateX(${dir*w*.32}px) rotateY(${dir*18}deg) scale(.94)`,opacity:0},0); void p.offsetWidth;
+    anim(p,{transform:"none",opacity:1},T(380),"cubic-bezier(.16,1,.3,1)");
     sheetBusy=false;
-  }, T(170));
+  }, T(190));
 }
 hdrag(document.getElementById("sheet"),{
   pick:()=>nav.ids.length>1&&!sheetBusy?document.getElementById("pane"):null,
   start:()=>{},
-  move:(p,dx)=>{ const atEnd=(dx<0&&nav.i>=nav.ids.length-1)||(dx>0&&nav.i<=0); const d=atEnd?dx*.25:dx; anim(p,{transform:`translateX(${d}px)`,opacity:1-Math.min(.45,Math.abs(d)/p.offsetWidth*.6)},0); },
-  end:(p,dx,v)=>{ if(commit(dx,v,p.offsetWidth,.22)) sheetGo(dx<0?1:-1,dx); else anim(p,{transform:"translateX(0)",opacity:1},T(260)); }
+  move:(p,dx)=>{ const w=p.offsetWidth, atEnd=(dx<0&&nav.i>=nav.ids.length-1)||(dx>0&&nav.i<=0), d=atEnd?dx*.25:dx, k=Math.min(1,Math.abs(d)/w);
+    anim(p,{transform:`perspective(1100px) translateX(${d}px) rotateY(${d/w*16}deg) scale(${1-k*.05})`,opacity:1-Math.min(.4,k*.55)},0);
+    const side=dx<0?1:-1; edge(side, atEnd?0:Math.min(.9,Math.abs(dx)/(w*.3)), atEnd?null:colorOf(nav.ids[nav.i+side])); },
+  end:(p,dx,v)=>{ if(commit(dx,v,p.offsetWidth,.22)) sheetGo(dx<0?1:-1,dx); else { anim(p,{transform:"none",opacity:1},T(320),"cubic-bezier(.3,1.3,.5,1)"); edge(dx<0?1:-1,0,null,true); } }
 });
 
 /* 3 · study: → got it, ← revise again */
@@ -464,8 +484,9 @@ hdrag(document.getElementById("study"),{
   start:()=>{},
   move:(el,dx)=>{ const w=el.offsetWidth; anim(el,{transform:`translateX(${dx}px) rotate(${dx/w*7}deg)`},0);
     const k=Math.min(1,Math.abs(dx)/(w*.25)); stamp("got",dx>0?k:0); stamp("ag",dx<0?k:0);
+    edge(dx>0?1:-1,k*.9,dx>0?"var(--green)":"var(--red)");
     const hit=Math.abs(dx)>w*.25; if(hit!==el._hit){ el._hit=hit; if(hit) buzz(8); } },
-  end:(el,dx,v)=>{ el._hit=false; if(commit(dx,v,el.offsetWidth)) fling(dx>0?"got":"again"); else { anim(el,{transform:"none"},T(300),"cubic-bezier(.3,1.4,.5,1)"); stamp("got",0); stamp("ag",0); } }
+  end:(el,dx,v)=>{ el._hit=false; if(commit(dx,v,el.offsetWidth)) fling(dx>0?"got":"again"); else { anim(el,{transform:"none"},T(300),"cubic-bezier(.3,1.4,.5,1)"); stamp("got",0); stamp("ag",0); edge(dx>0?1:-1,0,null,true); } }
 });
 function stamp(k,o){ const s=document.querySelector(".stamp."+k); if(s) s.style.opacity=o; }
 
@@ -488,7 +509,7 @@ function grade(kind){
 function fling(kind){
   const el=document.getElementById("sbody"); if(!el||st.busy) return;
   st.busy=true; buzz(10); const dir=kind==="got"?1:-1;
-  stamp(kind==="got"?"got":"ag",1);
+  stamp(kind==="got"?"got":"ag",1); edgeFlash(dir,dir>0?"var(--green)":"var(--red)");
   anim(el,{transform:`translateX(${dir*innerWidth*1.1}px) rotate(${dir*14}deg)`,opacity:0},T(220),"cubic-bezier(.4,0,1,1)");
   setTimeout(()=>{ st.busy=false; grade(kind); }, T(220));
 }
@@ -559,7 +580,7 @@ document.addEventListener("keydown", e=>{
 function refreshOpen(id){ render(); if (document.getElementById("sheet").classList.contains("open")) { const y=document.getElementById("sheet").scrollTop; openCardInPlace(id); document.getElementById("sheet").scrollTop=y; } if (document.getElementById("study").classList.contains("open")) renderStudy(); }
 function openCardInPlace(id){ const push=history.pushState; history.pushState=()=>{}; openCard(id); history.pushState=push; }
 document.getElementById("scrim").onclick=()=>history.back();
-window.addEventListener("popstate",()=>{ if (document.getElementById("study").classList.contains("open")){ document.getElementById("study").classList.remove("open"); render(); } else closeSheet(); });
+window.addEventListener("popstate",()=>{ edge(1,0,null,true); if (document.getElementById("study").classList.contains("open")){ document.getElementById("study").classList.remove("open"); render(); } else closeSheet(); });
 // swipe down to close sheet
 (()=>{ const sh=document.getElementById("sheet"); let y0=null,x0=0; sh.addEventListener("touchstart",e=>{ y0 = sh.scrollTop<=0 ? e.touches[0].clientY : null; x0=e.touches[0].clientX; },{passive:true}); sh.addEventListener("touchend",e=>{ const t=e.changedTouches[0]; if(y0!==null && t.clientY-y0>90 && Math.abs(t.clientX-x0)<(t.clientY-y0)*.6) history.back(); y0=null; }); })();
 document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible" && cachedAt && Date.now()-new Date(cachedAt).getTime()>30*60*1000) load(); });

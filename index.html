@@ -44,6 +44,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 .row h3{font-family:var(--serif);font-size:18px;line-height:1.35;margin:6px 0 4px;font-weight:600}
 .rowfoot{display:flex;align-items:center;gap:4px;color:var(--t3);font-size:13px}
 .rowfoot .sp{flex:1}
+.rowfoot .src{color:var(--t2)}
 .on{color:var(--amber)}.ok{color:var(--green)}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:6px 0 2px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
@@ -103,7 +104,7 @@ b{font-weight:700}
 <div class="study" id="study"></div>
 
 <script>
-const VERSION = "Web v1 · 2 Dec 2026";
+const VERSION = "Web v1.1 · 3 Dec 2026";
 const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRPeCfDIRUCQaHNgzPtf1_DamnWkda34CKP63hmw4eXcZrLI2Zk2EjlVk2tIvC1KpO6YGWOahGGgQFV/pub?gid=1757907501&single=true&output=csv";
 
 /* ---------- subjects ---------- */
@@ -182,6 +183,7 @@ function trapsHTML(traps){
   if (!list.length) return "";
   return `<ul class="b t">${list.map(t=>{ const m=t.match(/\[(S|K)\]\s*$/); return `<li>${md(t)}${m?`<span class="badge ${m[1]==="S"?"s":""}">${m[1]}</span>`:""}</li>`; }).join("")}</ul>`;
 }
+function srcName(c){ return String(c.source||"").replace(/\s*\((inbox|PIB list)[^)]*\)/ig,"").replace(/\s*;.*$/,"").trim(); }
 function fmtDate(d){ const m=String(d||"").match(/(\d{4})-(\d{2})-(\d{2})/); if(!m) return d||""; const mon=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][+m[2]-1]; return `${+m[3]} ${mon} ${m[1]}`; }
 
 /* ---------- icons ---------- */
@@ -225,7 +227,7 @@ function rowHTML(c){
   return `<div class="row ${revised.has(c.id)?"done":""}" style="--edge:${c._s.color}" data-open="${esc(c.id)}">
     <div class="meta"><span class="dot" style="background:${c._s.color}"></span><span style="color:${c._s.color}">${esc(c._s.name.toUpperCase())}</span> · <span class="${vh?"p-vh":""}">${esc(c.priority)}</span></div>
     <h3>${md(c.headline)}</h3>
-    <div class="rowfoot"><span>${fmtDate(c.date)}</span><span class="sp"></span>
+    <div class="rowfoot"><span>${fmtDate(c.date)}${srcName(c)?` · <span class="src">${esc(srcName(c))}</span>`:""}</span><span class="sp"></span>
       <button class="iconbtn ${saved.has(c.id)?"on":""}" data-save="${esc(c.id)}" aria-label="Save">${saved.has(c.id)?I.savedOn:I.saved}</button>
       <button class="iconbtn ${revised.has(c.id)?"ok":""}" data-done="${esc(c.id)}" aria-label="Revised">${revised.has(c.id)?I.checkOn:I.check}</button>
     </div></div>`;

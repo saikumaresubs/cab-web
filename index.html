@@ -45,6 +45,11 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 .rowfoot{display:flex;align-items:center;gap:4px;color:var(--t3);font-size:13px}
 .rowfoot .sp{flex:1}
 .rowfoot .src{color:var(--t2)}
+.rep{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.04em;padding:2px 8px;border-radius:10px;background:#3a2c14;color:var(--amber);margin-left:6px;vertical-align:2px}
+.tl{border-left:2px solid var(--line);margin:8px 0 0 4px;padding-left:14px}
+.tl .ti{margin:0 0 14px}
+.tl .td{font-size:12.5px;color:var(--t2);font-weight:700;letter-spacing:.04em}
+.tl .th{font-family:var(--serif);font-size:16px;margin:2px 0 4px}
 .on{color:var(--amber)}.ok{color:var(--green)}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:6px 0 2px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
@@ -104,7 +109,7 @@ b{font-weight:700}
 <div class="study" id="study"></div>
 
 <script>
-const VERSION = "Web v1.1 · 3 Dec 2026";
+const VERSION = "Web v1.2 · 4 Dec 2026";
 const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRPeCfDIRUCQaHNgzPtf1_DamnWkda34CKP63hmw4eXcZrLI2Zk2EjlVk2tIvC1KpO6YGWOahGGgQFV/pub?gid=1757907501&single=true&output=csv";
 
 /* ---------- subjects ---------- */
@@ -208,6 +213,14 @@ const collapsed = {};
 function setCards(text){
   cards = parseCSV(text).filter(c=>c.headline).map(c=>{ const s=subj(c.subject); c._s=s; c.id=c.id||(c.date+"|"+c.headline); return c; });
 }
+const STOP=new Set("a an the of in on for to and or is are was were be by with its it at as from that this under than not no".split(" "));
+function toks(t){ return new Set(plain(t).toLowerCase().replace(/\[(s|k)\]/g,"").split(/[^a-z0-9]+/).filter(w=>w.length>2&&!STOP.has(w))); }
+function sameFact(a,b){ const A=toks(a),B=toks(b); if(!A.size||!B.size) return false; let n=0; A.forEach(w=>{ if(B.has(w)) n++; }); return n/Math.min(A.size,B.size) >= 0.6; }
+function mergeTraps(st){ const out=[]; st.forEach(x=>String(x.traps||"").split(/\s+•\s+/).map(t=>t.trim()).filter(Boolean).forEach(t=>{ const i=out.findIndex(o=>sameFact(o,t)); if(i<0) out.push(t); else if((t.match(/\+\+/g)||[]).length>(out[i].match(/\+\+/g)||[]).length && t.length<=out[i].length*1.4) out[i]=t; })); return out; }
+function skey(c){ return c.story || c.id; }
+function storyOf(c){ return cards.filter(x=>skey(x)===skey(c)).sort((a,b)=>String(b.date).localeCompare(String(a.date))||String(b.added_ist).localeCompare(String(a.added_ist))); }
+function storyCount(c){ return c.story ? cards.filter(x=>x.story===c.story).length : 1; }
+function latestOfStories(list){ const m={}; list.forEach(c=>{ const k=skey(c), cur=m[k]; if(!cur || String(c.date)>String(cur.date) || (c.date===cur.date && String(c.added_ist)>String(cur.added_ist))) m[k]=c; }); return Object.values(m); }
 async function load(force){
   const cached = store.get("cab.csv","");
   if (cached && !cards.length) { setCards(cached); render(); }
@@ -226,7 +239,7 @@ function rowHTML(c){
   const vh = c.priority==="VERY HIGH";
   return `<div class="row ${revised.has(c.id)?"done":""}" style="--edge:${c._s.color}" data-open="${esc(c.id)}">
     <div class="meta"><span class="dot" style="background:${c._s.color}"></span><span style="color:${c._s.color}">${esc(c._s.name.toUpperCase())}</span> · <span class="${vh?"p-vh":""}">${esc(c.priority)}</span></div>
-    <h3>${md(c.headline)}</h3>
+    <h3>${md(c.headline)}${storyCount(c)>1?`<span class="rep">×${storyCount(c)} updates</span>`:""}</h3>
     <div class="rowfoot"><span>${fmtDate(c.date)}${srcName(c)?` · <span class="src">${esc(srcName(c))}</span>`:""}</span><span class="sp"></span>
       <button class="iconbtn ${saved.has(c.id)?"on":""}" data-save="${esc(c.id)}" aria-label="Save">${saved.has(c.id)?I.savedOn:I.saved}</button>
       <button class="iconbtn ${revised.has(c.id)?"ok":""}" data-done="${esc(c.id)}" aria-label="Revised">${revised.has(c.id)?I.checkOn:I.check}</button>
@@ -257,9 +270,10 @@ function viewBank(){
   const subs = SUBJECTS.map(s=>s[0]).filter(n=>cards.some(c=>c._s.name===n));
   const q = bank.q.toLowerCase();
   const list = cards.filter(c=>(bank.date==="All"||c.date===bank.date)&&(bank.subject==="All"||c._s.name===bank.subject)&&(bank.prio==="All"||c.priority===bank.prio)&&(!q||plain(c.headline+" "+c.facts+" "+c.traps+" "+c.tag).toLowerCase().includes(q)));
-  const byDate={}; list.forEach(c=>(byDate[c.date||"Undated"]=byDate[c.date||"Undated"]||[]).push(c));
+  const merged = latestOfStories(list);
+  const byDate={}; merged.forEach(c=>(byDate[c.date||"Undated"]=byDate[c.date||"Undated"]||[]).push(c));
   const chip=(k,v,label)=>`<button class="chip ${bank[k]===v?"sel":""}" data-f="${k}" data-v="${esc(v)}">${esc(label||v)}</button>`;
-  return `<header class="top"><div><h1>Bank</h1><div class="sub">${list.length} cards</div></div><button class="iconbtn" data-refresh>${I.refresh}</button></header>
+  return `<header class="top"><div><h1>Bank</h1><div class="sub">${latestOfStories(list).length} topics · ${list.length} cards</div></div><button class="iconbtn" data-refresh>${I.refresh}</button></header>
   <input class="search" id="q" placeholder="Search cards, traps, tags" value="${esc(bank.q)}">
   <div class="chips">${chip("date","All","All dates")}${dates.map(d=>chip("date",d,fmtDate(d))).join("")}</div>
   <div class="chips">${chip("subject","All","All subjects")}${subs.map(s=>chip("subject",s)).join("")}</div>
@@ -295,7 +309,8 @@ function openCard(id){
    <button class="iconbtn ${revised.has(c.id)?"ok":""}" data-done="${esc(c.id)}">${revised.has(c.id)?I.checkOn:I.check}</button></div>
    <h2>${md(c.headline)}</h2><div class="date">${fmtDate(c.date)}${c.tag?" · "+esc(c.tag):""}</div>
    <div class="sec">KEY FACTS</div>${factsHTML(c.facts)}
-   ${c.traps?`<div class="sec">TRAP FACTS</div>${trapsHTML(c.traps)}`:""}
+   ${(()=>{ const st=storyOf(c); const all=mergeTraps(st); return all.length?`<div class="sec">TRAP FACTS${st.length>1?" · ALL UPDATES":""}</div>${trapsHTML(all.join(" • "))}`:""; })()}
+   ${storyOf(c).length>1?`<div class="sec">STORY SO FAR · ${storyOf(c).length} UPDATES</div><div class="tl">${storyOf(c).filter(x=>x.id!==c.id).map(x=>`<div class="ti"><div class="td">${fmtDate(x.date)}</div><div class="th">${md(x.headline)}</div>${factsHTML(x.facts)}</div>`).join("")}</div>`:""}
    ${c.depth_traps?`<div class="sec">DEEPER TRAPS</div>${trapsHTML(c.depth_traps)}`:""}
    ${c.pyq?`<div class="sec" style="color:var(--grey)">PYQ</div><div class="pyq">${md(c.pyq)}</div>`:""}
    ${c.url?`<a class="srcbtn" href="${esc(c.url)}" target="_blank" rel="noopener">${I.link} Source: ${esc(c.source||"open")}</a>`:""}

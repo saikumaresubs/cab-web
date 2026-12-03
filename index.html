@@ -166,6 +166,7 @@ b{font-weight:700}
 .vbox img.in{opacity:1}
 .tiles{position:absolute;inset:0}
 .tiles img{position:absolute;width:256px;height:256px;max-width:none}
+:root[data-theme="dark"] .tiles img.osm{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9)}
 .pin{position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--sc);box-shadow:0 0 0 3px rgba(255,255,255,.9),0 2px 8px rgba(0,0,0,.35)}
 .pin::after{content:"";position:absolute;inset:-12px;border-radius:50%;border:2px solid var(--sc);animation:ping 1.8s ease-out infinite}
 @keyframes ping{from{transform:scale(.4);opacity:1}to{transform:scale(1.4);opacity:0}}
@@ -197,7 +198,7 @@ b{font-weight:700}
 <div class="edge L" id="edgeL"></div><div class="edge R" id="edgeR"></div>
 
 <script>
-const VERSION = "Web v1.6 · 4 Dec 2026";
+const VERSION = "Web v1.7 · 4 Dec 2026";
 const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRPeCfDIRUCQaHNgzPtf1_DamnWkda34CKP63hmw4eXcZrLI2Zk2EjlVk2tIvC1KpO6YGWOahGGgQFV/pub?gid=1757907501&single=true&output=csv";
 
 /* ---------- subjects ---------- */
@@ -340,7 +341,9 @@ function parseVis(v){
 const WIKI = store.get("cab.wiki",{}); // title -> {t,lat,lon,img,w,h,d,ok,ts}
 const wikiWait = {};
 const PERSON = /\b(born|politician|actor|actress|singer|musician|poet|writer|author|activist|cricketer|footballer|player|judge|jurist|businessman|businesswoman|scientist|composer|director|lyricist|journalist|minister|officer|monarch|king of|queen of|saint)\b|\(\d{4}\s*[–-]\s*\d{4}\)/i;
+function variants(t){ const sc=t.charAt(0).toUpperCase()+t.slice(1).toLowerCase(), tc=t.replace(/(^|[\s(-])([a-z])/g,(m,a,b)=>a+b.toUpperCase()); return [...new Set([t,tc,sc])]; }
 function wikiFetch(titles){
+  const want=titles; titles=[...new Set(want.flatMap(variants))];
   const need=[...new Set(titles)].filter(t=>!WIKI[t] || Date.now()-WIKI[t].ts>30*864e5).filter(t=>!wikiWait[t]);
   const all=Promise.all(titles.map(t=>wikiWait[t]||Promise.resolve()));
   for(let i=0;i<need.length;i+=40){
@@ -358,19 +361,26 @@ function wikiFetch(titles){
     }).catch(()=>{}).finally(()=>chunk.forEach(t=>delete wikiWait[t]));
     chunk.forEach(t=>wikiWait[t]=pr);
   }
-  return Promise.all(titles.map(t=>wikiWait[t]||Promise.resolve())).then(()=>all).then(()=>titles.map(t=>WIKI[t]));
+  return Promise.all(titles.map(t=>wikiWait[t]||Promise.resolve())).then(()=>all).then(()=>want.map(t=>{ const vs=variants(t).map(v=>WIKI[v]).filter(Boolean); return vs.find(w=>w.ok&&(w.img||w.lat!=null))||vs.find(w=>w.ok)||vs[0]; }));
 }
 function prefetchVisuals(){ const t=[]; cards.forEach(c=>{ const v=parseVis(visOf(c)); if(v) t.push(...v.titles); }); if(t.length) wikiFetch(t).then(()=>{ document.querySelectorAll(".vthumb[data-vt]").forEach(fillThumb); }); }
-function tileURL(z,x,y){ const n=1<<z, xx=((x%n)+n)%n, sub="abcd"[(xx+y)%4]; const dark=document.documentElement.dataset.theme!=="light";
-  return `https://${sub}.basemaps.cartocdn.com/${dark?"dark_all":"rastertiles/voyager"}/${z}/${xx}/${y}@2x.png`; }
+// Map tiles. CARTO now needs an API key (Sep 2026), so: Esri gray canvas (no key, English labels) with labels overlay;
+// if an Esri tile fails, that tile falls back to plain OpenStreetMap.
+const TILE_ATTR = "Esri, HERE, Garmin · © OpenStreetMap";
+function esriTile(layer,z,x,y){ return `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/${layer}/MapServer/tile/${z}/${y}/${x}`; }
+function osmTile(z,x,y){ return `https://tile.openstreetmap.org/${z}/${x}/${y}.png`; }
+function tileFail(img){ if(img.dataset.fb){ img.style.visibility="hidden"; return; } img.dataset.fb="1"; if(img.classList.contains("lbl")){ img.remove(); return; } img.classList.add("osm"); img.src=img.dataset.osm; }
 function mapHTML(lat,lon,z,W,H){
+  const dark=document.documentElement.dataset.theme!=="light", base=dark?"World_Dark_Gray_Base":"World_Light_Gray_Base", ref=dark?"World_Dark_Gray_Reference":"World_Light_Gray_Reference";
   const n=256*(1<<z), px=(lon+180)/360*n, s=Math.sin(lat*Math.PI/180), py=(.5-Math.log((1+s)/(1-s))/(4*Math.PI))*n;
-  const x0=px-W/2, y0=py-H/2, out=[];
+  const x0=px-W/2, y0=py-H/2, out=[], lbl=[], m=1<<z;
   for(let tx=Math.floor(x0/256);tx<=Math.floor((x0+W)/256);tx++) for(let ty=Math.floor(y0/256);ty<=Math.floor((y0+H)/256);ty++){
-    if(ty<0||ty>=(1<<z)) continue;
-    out.push(`<img alt="" decoding="async" onload="this.classList.add('in')" src="${tileURL(z,tx,ty)}" style="left:${Math.round(tx*256-x0)}px;top:${Math.round(ty*256-y0)}px">`);
+    if(ty<0||ty>=m) continue;
+    const xx=((tx%m)+m)%m, pos=`left:${Math.round(tx*256-x0)}px;top:${Math.round(ty*256-y0)}px`;
+    out.push(`<img alt="" decoding="async" onload="this.classList.add('in')" onerror="tileFail(this)" data-osm="${osmTile(z,xx,ty)}" src="${esriTile(base,z,xx,ty)}" style="${pos}">`);
+    lbl.push(`<img class="lbl" alt="" decoding="async" onload="this.classList.add('in')" onerror="tileFail(this)" src="${esriTile(ref,z,xx,ty)}" style="${pos}">`);
   }
-  return `<div class="tiles">${out.join("")}</div><div class="pin"></div>`;
+  return `<div class="tiles">${out.join("")}${lbl.join("")}</div><div class="pin"></div>`;
 }
 function picOK(w){ return w&&w.ok&&w.img&&!PERSON.test(w.d||""); }
 function wikiLink(w){ return "https://en.wikipedia.org/wiki/"+encodeURIComponent(String(w.t).replace(/ /g,"_")); }
@@ -390,7 +400,7 @@ function hydrate(root){
       if(v.kind==="map"){
         const w=ws[0]; if(!w||!w.ok||w.lat==null){ el.remove(); return; }
         const W=el.clientWidth||340, H=Math.min(176,innerHeight*.3);
-        el.innerHTML=`<div class="vbox map" data-lb="map" data-lat="${w.lat}" data-lon="${w.lon}" data-z="${v.z}">${mapHTML(w.lat,w.lon,v.z,W,H)}</div><div class="vcap"><span>${esc(w.t)}</span><span class="sp" style="flex:1"></span><span>© OpenStreetMap · © CARTO</span></div>`;
+        el.innerHTML=`<div class="vbox map" data-lb="map" data-lat="${w.lat}" data-lon="${w.lon}" data-z="${v.z}">${mapHTML(w.lat,w.lon,v.z,W,H)}</div><div class="vcap"><span>${esc(w.t)}</span><span class="sp" style="flex:1"></span><span>${TILE_ATTR}</span></div>`;
       } else if(v.kind==="pic"){
         const w=ws[0]; if(!picOK(w)){ el.remove(); return; }
         el.innerHTML=`<div class="vbox pic" data-lb="pic" data-src="${esc(w.img)}" data-t="${esc(w.t)}"><img class="ph" alt="${esc(w.t)}" src="${esc(w.img)}" onload="this.classList.add('in')"></div><div class="vcap"><a href="${wikiLink(w)}" target="_blank" rel="noopener">${esc(w.t)} · Wikimedia Commons via Wikipedia</a></div>`;
@@ -407,7 +417,7 @@ function thumbHTML(c){
 }
 function fillThumb(el){
   const v=parseVis(decodeURIComponent(el.dataset.vt)); if(!v) return;
-  const ws=v.titles.map(t=>WIKI[t]); if(ws.some(w=>!w)) return; // not loaded yet
+  const ws=v.titles.map(t=>{ const vs=variants(t).map(x=>WIKI[x]); if(vs.some(x=>!x)) return null; return vs.find(w=>w.ok&&(w.img||w.lat!=null))||vs.find(w=>w.ok)||vs[0]; }); if(ws.some(w=>!w)) return; // not loaded yet
   const ok = v.kind==="map" ? (ws[0].ok && ws[0].lat!=null) : ws.every(picOK);
   if(!ok){ const r=el.closest(".row"); if(r) r.classList.remove("hasv"); el.remove(); return; }
   if(v.kind!=="map" && !el.querySelector("img")) el.innerHTML=`<img alt="" src="${esc(ws[0].img)}">`;
@@ -418,8 +428,8 @@ function openLB(box){
   if(box.dataset.lb==="map"){
     let z=+box.dataset.z; const lat=+box.dataset.lat, lon=+box.dataset.lon;
     const draw=()=>{ const inn=lb.querySelector(".lbin"); inn.innerHTML=mapHTML(lat,lon,z,inn.clientWidth,inn.clientHeight); };
-    lb.innerHTML=`<div class="lbin" style="--sc:var(--amber)"></div><div class="lbbar"><span>© OpenStreetMap · © CARTO</span><span class="sp"></span><button data-zm="-1">−</button><button data-zm="1">+</button><button data-lbx>Close</button></div>`;
-    lb.onclick=e=>{ const b=e.target.closest("[data-zm]"); if(b){ z=Math.min(12,Math.max(2,z+ +b.dataset.zm)); draw(); return; } if(e.target.closest("[data-lbx]")||e.target===lb) history.back(); };
+    lb.innerHTML=`<div class="lbin" style="--sc:var(--amber)"></div><div class="lbbar"><span>${TILE_ATTR}</span><span class="sp"></span><button data-zm="-1">−</button><button data-zm="1">+</button><button data-lbx>Close</button></div>`;
+    lb.onclick=e=>{ const b=e.target.closest("[data-zm]"); if(b){ z=Math.min(14,Math.max(2,z+ +b.dataset.zm)); draw(); return; } if(e.target.closest("[data-lbx]")||e.target===lb) history.back(); };
     lb.classList.add("open"); draw();
   } else {
     lb.innerHTML=`<div class="lbin"><img class="ph" alt="" src="${esc(box.dataset.src.replace(/\/\d+px-/,"/1280px-"))}" onerror="this.onerror=null;this.src='${esc(box.dataset.src)}'"></div><div class="lbbar"><span>${esc(box.dataset.t)} · Wikimedia Commons</span><span class="sp"></span><button data-lbx>Close</button></div>`;

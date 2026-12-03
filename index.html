@@ -152,6 +152,37 @@ b{font-weight:700}
 .toast button{color:var(--amber);font-weight:700}
 .sheet.open~.toast{bottom:calc(24px + env(safe-area-inset-bottom))}
 .study.open~.toast{bottom:calc(88px + env(safe-area-inset-bottom))}
+/* ---------- pictures ---------- */
+.row.hasv{padding-right:84px}
+.vthumb{position:absolute;right:14px;top:14px;width:58px;height:58px;border-radius:12px;overflow:hidden;background:color-mix(in srgb,var(--edge) 16%,var(--card));display:grid;place-items:center;color:var(--edge)}
+.vthumb img{width:100%;height:100%;object-fit:cover}
+.vthumb svg{width:24px;height:24px}
+.vis{margin:14px 0 4px}
+.vbox{position:relative;border-radius:14px;overflow:hidden;background:color-mix(in srgb,var(--sc,#888) 12%,var(--raised));cursor:zoom-in}
+.vbox.map{height:min(176px,30vh)}
+.vbox.pic{height:min(196px,30vh)}
+.vbox img.ph{width:100%;height:100%;object-fit:cover;object-position:50% 35%}
+.vbox img{opacity:0;transition:opacity .35s ease}
+.vbox img.in{opacity:1}
+.tiles{position:absolute;inset:0}
+.tiles img{position:absolute;width:256px;height:256px;max-width:none}
+.pin{position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--sc);box-shadow:0 0 0 3px rgba(255,255,255,.9),0 2px 8px rgba(0,0,0,.35)}
+.pin::after{content:"";position:absolute;inset:-12px;border-radius:50%;border:2px solid var(--sc);animation:ping 1.8s ease-out infinite}
+@keyframes ping{from{transform:scale(.4);opacity:1}to{transform:scale(1.4);opacity:0}}
+.vcap{font-size:11px;color:var(--t3);margin-top:5px;display:flex;gap:6px}
+.vcap a{color:var(--t3);text-decoration:none}
+.vpair{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0 4px}
+.vpair .vbox{height:min(128px,22vh)}
+.vpair .nm{font-size:13px;font-weight:600;margin-top:5px;line-height:1.3}
+.vpair .ds{font-size:11.5px;color:var(--t2)}
+:root[data-theme="dark"] .vbox img.ph,:root[data-theme="dark"] .vthumb img{filter:brightness(.9)}
+.lb{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .2s}
+.lb.open{opacity:1;pointer-events:auto}
+.lb .lbin{width:100%;max-width:900px;height:72vh;position:relative;overflow:hidden;touch-action:pinch-zoom}
+.lb .lbin img.ph{width:100%;height:100%;object-fit:contain;opacity:1}
+.lb .lbbar{display:flex;gap:10px;align-items:center;color:#ddd;font-size:13px;padding:12px 16px;width:100%;max-width:900px}
+.lb .lbbar .sp{flex:1}
+.lb button{color:#fff;border:1px solid #555;border-radius:18px;padding:6px 14px}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 </style>
 </head>
@@ -162,10 +193,11 @@ b{font-weight:700}
 <div class="sheet" id="sheet"></div>
 <div class="study" id="study"></div>
 <div class="toast" id="toast"></div>
+<div class="lb" id="lb"></div>
 <div class="edge L" id="edgeL"></div><div class="edge R" id="edgeR"></div>
 
 <script>
-const VERSION = "Web v1.5 · 4 Dec 2026";
+const VERSION = "Web v1.6 · 4 Dec 2026";
 const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRPeCfDIRUCQaHNgzPtf1_DamnWkda34CKP63hmw4eXcZrLI2Zk2EjlVk2tIvC1KpO6YGWOahGGgQFV/pub?gid=1757907501&single=true&output=csv";
 
 /* ---------- subjects ---------- */
@@ -261,6 +293,7 @@ const I = {
   moon:'<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>',
   undo:'<svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>',
   chev:'<svg viewBox="0 0 24 24" class="chev"><path d="M6 9l6 6 6-6"/></svg>',
+  pinI:'<svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
   link:'<svg viewBox="0 0 24 24" style="width:18px;height:18px;vertical-align:-3px"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>'
 };
 
@@ -271,6 +304,7 @@ const collapsed = {};
 
 function setCards(text){
   cards = parseCSV(text).filter(c=>c.headline).map(c=>{ const s=subj(c.subject); c._s=s; c.id=c.id||(c.date+"|"+c.headline); return c; });
+  prefetchVisuals();
 }
 const STOP=new Set("a an the of in on for to and or is are was were be by with its it at as from that this under than not no".split(" "));
 function toks(t){ return new Set(plain(t).toLowerCase().replace(/\[(s|k)\]/g,"").split(/[^a-z0-9]+/).filter(w=>w.length>2&&!STOP.has(w))); }
@@ -293,11 +327,113 @@ async function load(force){
   loading=false; render();
 }
 
+/* ---------- pictures: Wikipedia + map tiles ---------- */
+// visual spec (sheet column T): map:<title>@zoom | pic:<title> | pair:<title>|<title>
+function visOf(c){ if(c.visual) return c.visual; const s=c.story?cards.find(x=>x.story===c.story&&x.visual):null; return s?s.visual:""; }
+function parseVis(v){
+  v=String(v||"").trim(); let m;
+  if((m=v.match(/^map:(.+?)(?:@(\d{1,2}))?$/))) return {kind:"map",titles:[m[1].trim()],z:Math.min(9,Math.max(2,+(m[2]||5)))};
+  if((m=v.match(/^pic:(.+)$/))) return {kind:"pic",titles:[m[1].trim()]};
+  if((m=v.match(/^pair:(.+?)\|(.+)$/))) return {kind:"pair",titles:[m[1].trim(),m[2].trim()]};
+  return null;
+}
+const WIKI = store.get("cab.wiki",{}); // title -> {t,lat,lon,img,w,h,d,ok,ts}
+const wikiWait = {};
+const PERSON = /\b(born|politician|actor|actress|singer|musician|poet|writer|author|activist|cricketer|footballer|player|judge|jurist|businessman|businesswoman|scientist|composer|director|lyricist|journalist|minister|officer|monarch|king of|queen of|saint)\b|\(\d{4}\s*[–-]\s*\d{4}\)/i;
+function wikiFetch(titles){
+  const need=[...new Set(titles)].filter(t=>!WIKI[t] || Date.now()-WIKI[t].ts>30*864e5).filter(t=>!wikiWait[t]);
+  const all=Promise.all(titles.map(t=>wikiWait[t]||Promise.resolve()));
+  for(let i=0;i<need.length;i+=40){
+    const chunk=need.slice(i,i+40);
+    const u="https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&redirects=1&prop=coordinates%7Cpageimages%7Cdescription%7Cpageprops&ppprop=disambiguation&piprop=thumbnail&pithumbsize=800&titles="+encodeURIComponent(chunk.join("|"));
+    const pr=fetch(u).then(r=>r.json()).then(j=>{
+      const q=j.query||{}, alias={};
+      (q.normalized||[]).forEach(n=>alias[n.from]=n.to); (q.redirects||[]).forEach(n=>alias[n.from]=n.to);
+      const byT={}; (q.pages||[]).forEach(pg=>byT[pg.title]=pg);
+      chunk.forEach(t=>{ let f=t, k=0; while(alias[f]&&k++<3) f=alias[f]; const pg=byT[f]||{};
+        const ok=!pg.missing && !pg.invalid && !(pg.pageprops&&"disambiguation" in pg.pageprops);
+        const co=(pg.coordinates||[])[0]||{}, th=pg.thumbnail||{};
+        WIKI[t]={t:pg.title||t,ok,lat:co.lat,lon:co.lon,img:th.source||"",w:th.width,h:th.height,d:pg.description||"",ts:Date.now()}; });
+      store.set("cab.wiki",WIKI);
+    }).catch(()=>{}).finally(()=>chunk.forEach(t=>delete wikiWait[t]));
+    chunk.forEach(t=>wikiWait[t]=pr);
+  }
+  return Promise.all(titles.map(t=>wikiWait[t]||Promise.resolve())).then(()=>all).then(()=>titles.map(t=>WIKI[t]));
+}
+function prefetchVisuals(){ const t=[]; cards.forEach(c=>{ const v=parseVis(visOf(c)); if(v) t.push(...v.titles); }); if(t.length) wikiFetch(t).then(()=>{ document.querySelectorAll(".vthumb[data-vt]").forEach(fillThumb); }); }
+function tileURL(z,x,y){ const n=1<<z, xx=((x%n)+n)%n, sub="abcd"[(xx+y)%4]; const dark=document.documentElement.dataset.theme!=="light";
+  return `https://${sub}.basemaps.cartocdn.com/${dark?"dark_all":"rastertiles/voyager"}/${z}/${xx}/${y}@2x.png`; }
+function mapHTML(lat,lon,z,W,H){
+  const n=256*(1<<z), px=(lon+180)/360*n, s=Math.sin(lat*Math.PI/180), py=(.5-Math.log((1+s)/(1-s))/(4*Math.PI))*n;
+  const x0=px-W/2, y0=py-H/2, out=[];
+  for(let tx=Math.floor(x0/256);tx<=Math.floor((x0+W)/256);tx++) for(let ty=Math.floor(y0/256);ty<=Math.floor((y0+H)/256);ty++){
+    if(ty<0||ty>=(1<<z)) continue;
+    out.push(`<img alt="" decoding="async" onload="this.classList.add('in')" src="${tileURL(z,tx,ty)}" style="left:${Math.round(tx*256-x0)}px;top:${Math.round(ty*256-y0)}px">`);
+  }
+  return `<div class="tiles">${out.join("")}</div><div class="pin"></div>`;
+}
+function picOK(w){ return w&&w.ok&&w.img&&!PERSON.test(w.d||""); }
+function wikiLink(w){ return "https://en.wikipedia.org/wiki/"+encodeURIComponent(String(w.t).replace(/ /g,"_")); }
+function visSlot(c,where){ // where: "top" = map/pic slot, "traps" = look-alike pair
+  const v=parseVis(visOf(c)); if(!v) return "";
+  if(where==="top" && v.kind==="pair") return "";
+  if(where==="traps" && v.kind!=="pair") return "";
+  return `<div class="vis" data-vis="${encodeURIComponent(visOf(c))}" style="--sc:${c._s.color}"></div>`;
+}
+function hydrate(root){
+  (root||document).querySelectorAll(".vis[data-vis]:not([data-done])").forEach(el=>{
+    el.dataset.done="1"; const v=parseVis(decodeURIComponent(el.dataset.vis)); if(!v) return;
+    // reserve the space first so nothing jumps
+    if(v.kind==="pair") el.innerHTML=`<div class="vpair">${v.titles.map(()=>`<div><div class="vbox pic"></div></div>`).join("")}</div>`;
+    else el.innerHTML=`<div class="vbox ${v.kind}"></div>`;
+    wikiFetch(v.titles).then(ws=>{
+      if(v.kind==="map"){
+        const w=ws[0]; if(!w||!w.ok||w.lat==null){ el.remove(); return; }
+        const W=el.clientWidth||340, H=Math.min(176,innerHeight*.3);
+        el.innerHTML=`<div class="vbox map" data-lb="map" data-lat="${w.lat}" data-lon="${w.lon}" data-z="${v.z}">${mapHTML(w.lat,w.lon,v.z,W,H)}</div><div class="vcap"><span>${esc(w.t)}</span><span class="sp" style="flex:1"></span><span>© OpenStreetMap · © CARTO</span></div>`;
+      } else if(v.kind==="pic"){
+        const w=ws[0]; if(!picOK(w)){ el.remove(); return; }
+        el.innerHTML=`<div class="vbox pic" data-lb="pic" data-src="${esc(w.img)}" data-t="${esc(w.t)}"><img class="ph" alt="${esc(w.t)}" src="${esc(w.img)}" onload="this.classList.add('in')"></div><div class="vcap"><a href="${wikiLink(w)}" target="_blank" rel="noopener">${esc(w.t)} · Wikimedia Commons via Wikipedia</a></div>`;
+      } else {
+        if(!ws.every(picOK)){ el.remove(); return; }
+        el.innerHTML=`<div class="vpair">${ws.map(w=>`<div><div class="vbox pic" data-lb="pic" data-src="${esc(w.img)}" data-t="${esc(w.t)}"><img class="ph" alt="${esc(w.t)}" src="${esc(w.img)}" onload="this.classList.add('in')"></div><div class="nm">${esc(w.t)}</div><div class="ds">${esc(w.d)}</div></div>`).join("")}</div><div class="vcap"><span>Look-alikes · Wikimedia Commons via Wikipedia</span></div>`;
+      }
+    });
+  });
+}
+function thumbHTML(c){
+  const v=parseVis(visOf(c)); if(!v) return "";
+  return `<div class="vthumb" data-vt="${encodeURIComponent(visOf(c))}">${I.pinI}</div>`;
+}
+function fillThumb(el){
+  const v=parseVis(decodeURIComponent(el.dataset.vt)); if(!v) return;
+  const ws=v.titles.map(t=>WIKI[t]); if(ws.some(w=>!w)) return; // not loaded yet
+  const ok = v.kind==="map" ? (ws[0].ok && ws[0].lat!=null) : ws.every(picOK);
+  if(!ok){ const r=el.closest(".row"); if(r) r.classList.remove("hasv"); el.remove(); return; }
+  if(v.kind!=="map" && !el.querySelector("img")) el.innerHTML=`<img alt="" src="${esc(ws[0].img)}">`;
+}
+/* lightbox */
+function openLB(box){
+  const lb=document.getElementById("lb");
+  if(box.dataset.lb==="map"){
+    let z=+box.dataset.z; const lat=+box.dataset.lat, lon=+box.dataset.lon;
+    const draw=()=>{ const inn=lb.querySelector(".lbin"); inn.innerHTML=mapHTML(lat,lon,z,inn.clientWidth,inn.clientHeight); };
+    lb.innerHTML=`<div class="lbin" style="--sc:var(--amber)"></div><div class="lbbar"><span>© OpenStreetMap · © CARTO</span><span class="sp"></span><button data-zm="-1">−</button><button data-zm="1">+</button><button data-lbx>Close</button></div>`;
+    lb.onclick=e=>{ const b=e.target.closest("[data-zm]"); if(b){ z=Math.min(12,Math.max(2,z+ +b.dataset.zm)); draw(); return; } if(e.target.closest("[data-lbx]")||e.target===lb) history.back(); };
+    lb.classList.add("open"); draw();
+  } else {
+    lb.innerHTML=`<div class="lbin"><img class="ph" alt="" src="${esc(box.dataset.src.replace(/\/\d+px-/,"/1280px-"))}" onerror="this.onerror=null;this.src='${esc(box.dataset.src)}'"></div><div class="lbbar"><span>${esc(box.dataset.t)} · Wikimedia Commons</span><span class="sp"></span><button data-lbx>Close</button></div>`;
+    lb.onclick=e=>{ if(e.target.closest("[data-lbx]")||e.target===lb||e.target.tagName==="IMG") history.back(); };
+    lb.classList.add("open");
+  }
+  history.pushState({lb:1},"");
+}
+
 /* ---------- views ---------- */
 function rowHTML(c){
   const vh = c.priority==="VERY HIGH";
   return `<div class="swr" data-sw="${esc(c.id)}"><div class="act l">${revised.has(c.id)?I.check+"NOT REVISED":I.checkOn+"REVISED"}</div><div class="act r">${saved.has(c.id)?"UNSAVE"+I.saved:"SAVE"+I.savedOn}</div>
-    <div class="row ${revised.has(c.id)?"done":""}" style="--edge:${c._s.color}" data-open="${esc(c.id)}">
+    <div class="row ${revised.has(c.id)?"done":""} ${visOf(c)&&parseVis(visOf(c))?"hasv":""}" style="--edge:${c._s.color}" data-open="${esc(c.id)}">${thumbHTML(c)}
     <div class="meta"><span class="dot" style="background:${c._s.color}"></span><span style="color:${c._s.color}">${esc(c._s.name.toUpperCase())}</span> · <span class="${vh?"p-vh":""}">${esc(c.priority)}</span></div>
     <h3>${md(c.headline)}${storyCount(c)>1?`<span class="rep">×${storyCount(c)} updates</span>`:""}</h3>
     <div class="rowfoot"><span>${fmtDate(c.date)}${srcName(c)?` · <span class="src">${esc(srcName(c))}</span>`:""}</span><span class="sp"></span>
@@ -353,6 +489,7 @@ function render(){
   const app=document.getElementById("app");
   const y=window.scrollY;
   app.innerHTML = tab==="today"?viewToday():tab==="bank"?viewBank():viewSaved();
+  app.querySelectorAll(".vthumb[data-vt]").forEach(fillThumb);
   window.scrollTo(0,y);
   document.getElementById("tabs").innerHTML = [["today","Today",I.today],["bank","Bank",I.bank],["saved","Saved",I.saved]].map(([k,l,ic])=>`<button class="${tab===k?"sel":""}" data-tab="${k}">${ic}<span>${l}</span><span class="pip"></span></button>`).join("");
   const q=document.getElementById("q"); if(q){ q.oninput=e=>{ bank.q=e.target.value; const pos=e.target.selectionStart; render(); const n=document.getElementById("q"); n.focus(); n.setSelectionRange(pos,pos); }; }
@@ -366,20 +503,23 @@ function paneInner(c,ni){
    <button class="iconbtn ${saved.has(c.id)?"on":""}" data-save="${esc(c.id)}">${saved.has(c.id)?I.savedOn:I.saved}</button>
    <button class="iconbtn ${revised.has(c.id)?"ok":""}" data-done="${esc(c.id)}">${revised.has(c.id)?I.checkOn:I.check}</button></div>
    <h2>${md(c.headline)}</h2><div class="date">${fmtDate(c.date)}${c.tag?" · "+esc(c.tag):""}</div>
+   ${visSlot(c,"top")}
    <div class="sec">KEY FACTS</div>${factsHTML(c.facts)}
-   ${(()=>{ const st=storyOf(c); const all=mergeTraps(st); return all.length?`<div class="sec">TRAP FACTS${st.length>1?" · ALL UPDATES":""}</div>${trapsHTML(all.join(" • "))}`:""; })()}
+   ${(()=>{ const st=storyOf(c); const all=mergeTraps(st); return all.length?`<div class="sec">TRAP FACTS${st.length>1?" · ALL UPDATES":""}</div>${trapsHTML(all.join(" • "))}${visSlot(c,"traps")}`:visSlot(c,"traps"); })()}
    ${storyOf(c).length>1?`<div class="sec">STORY SO FAR · ${storyOf(c).length} UPDATES</div><div class="tl">${storyOf(c).filter(x=>x.id!==c.id).map(x=>`<div class="ti"><div class="td">${fmtDate(x.date)}</div><div class="th">${md(x.headline)}</div>${factsHTML(x.facts)}</div>`).join("")}</div>`:""}
    ${c.depth_traps?`<div class="sec">DEEPER TRAPS</div>${trapsHTML(c.depth_traps)}`:""}
    ${c.pyq?`<div class="sec" style="color:var(--grey)">PYQ</div><div class="pyq">${md(c.pyq)}</div>`:""}
    ${c.url?`<a class="srcbtn" href="${esc(c.url)}" target="_blank" rel="noopener">${I.link} Source: ${esc(c.source||"open")}</a>`:""}
    ${c.qa?`<div class="qa">Check: ${esc(c.qa)}</div>`:""}`;
 }
+let sheetId=null;
 function openCard(id){
   const c = cards.find(x=>x.id===id); if(!c) return;
   const vh = c.priority==="VERY HIGH";
   const sh=document.getElementById("sheet");
   const ni = nav.ids.indexOf(id); nav.i = ni;
   sh.innerHTML = `<div class="grab"></div><div class="pane" id="pane">${paneInner(c,ni)}</div>`;
+  sheetId=id; hydrate(sh);
   sh.scrollTop=0; sh.classList.add("open"); document.getElementById("scrim").classList.add("open");
   history.pushState({sheet:1},"");
 }
@@ -490,7 +630,7 @@ function ensureGhost(side){
   const c=cards.find(x=>x.id===nav.ids[j]); if(!c) return null;
   const g=document.createElement("div"); g.className="pane ghost"; g.innerHTML=paneInner(c,j); g._side=side;
   g.style.top=(sh.scrollTop+pane.offsetTop)+"px"; g.style.maxHeight=(sh.clientHeight-pane.offsetTop)+"px";
-  sh.appendChild(g); ghost=g; ghostAt(0); return g;
+  sh.appendChild(g); hydrate(g); ghost=g; ghostAt(0); return g;
 }
 function ghostAt(k){ // k: 0 = waiting at the side, 1 = in place
   if(!ghost) return; const w=document.getElementById("sheet").offsetWidth, s=ghost._side;
@@ -570,8 +710,9 @@ function undoStudy(){
 function studyInner(c,show){
   return `<div class="meta"><span class="dot" style="background:${c._s.color}"></span><span style="color:${c._s.color}">${esc(c._s.name.toUpperCase())}</span> · <span class="${c.priority==="VERY HIGH"?"p-vh":""}">${esc(c.priority)}</span></div>
    <h2 style="font-family:var(--serif);font-size:23px;line-height:1.32;margin:10px 0 4px">${md(c.headline)}</h2><div class="date">${fmtDate(c.date)}</div>
+   ${visSlot(c,"top")}
    <div class="sec">KEY FACTS</div>${factsHTML(c.facts)}
-   ${show?`${c.traps?`<div class="sec">TRAP FACTS</div>${trapsHTML(c.traps)}`:""}${c.pyq?`<div class="sec" style="color:var(--grey)">PYQ</div><div class="pyq">${md(c.pyq)}</div>`:""}`:`<button class="reveal" data-reveal style="width:100%">Tap to reveal traps</button>`}`;
+   ${show?`${c.traps?`<div class="sec">TRAP FACTS</div>${trapsHTML(c.traps)}`:""}${visSlot(c,"traps")}${c.pyq?`<div class="sec" style="color:var(--grey)">PYQ</div><div class="pyq">${md(c.pyq)}</div>`:""}`:`<button class="reveal" data-reveal style="width:100%">Tap to reveal traps</button>`}`;
 }
 function renderStudy(enter){
   const c = st.list[st.i], el=document.getElementById("study");
@@ -590,14 +731,14 @@ function renderStudy(enter){
    <div class="sstack">${st.list[st.i+1]?`<div class="sbody back" id="sback" aria-hidden="true">${studyInner(st.list[st.i+1],false)}</div>`:""}
    <div class="sbody ${enter!==undefined?"enter":""}" id="sbody">${studyInner(c,st.show)}</div></div>
    <div class="sbtns"><button data-again>Revise again</button><button class="go" data-got>Got it</button></div>`;
-  document.getElementById("sbody").scrollTop=0; backAt(0);
+  document.getElementById("sbody").scrollTop=0; backAt(0); hydrate(el);
 }
 
 /* ---------- events ---------- */
 // a swipe must never also count as a tap
 document.addEventListener("click", e=>{ if(Date.now()-lastDrag<350){ e.stopPropagation(); e.preventDefault(); } }, true);
 document.addEventListener("click", e=>{
-  const t = e.target.closest("[data-tab],[data-save],[data-done],[data-open],[data-coll],[data-refresh],[data-f],[data-study],[data-sclose],[data-reveal],[data-again],[data-got],[data-undo],[data-mode]");
+  const t = e.target.closest("[data-tab],[data-save],[data-done],[data-open],[data-coll],[data-refresh],[data-f],[data-study],[data-sclose],[data-reveal],[data-again],[data-got],[data-undo],[data-mode],[data-lb]");
   if (!t) return;
   const d=t.dataset;
   if (d.tab){ tab=d.tab; window.scrollTo(0,0); render(); return; }
@@ -612,7 +753,8 @@ document.addEventListener("click", e=>{
   if (d.again!==undefined){ fling("again"); return; }
   if (d.got!==undefined){ fling("got"); return; }
   if (d.undo!==undefined){ undoStudy(); return; }
-  if (d.mode!==undefined){ const t=document.documentElement.dataset.theme==="light"?"dark":"light"; document.documentElement.dataset.theme=t; store.set("cab.theme",t); document.querySelector('meta[name=theme-color]').content=t==="light"?"#F5F1E8":"#121110"; buzz(6); render(); return; }
+  if (d.lb){ openLB(t); return; }
+  if (d.mode!==undefined){ const t=document.documentElement.dataset.theme==="light"?"dark":"light"; document.documentElement.dataset.theme=t; store.set("cab.theme",t); document.querySelector('meta[name=theme-color]').content=t==="light"?"#F5F1E8":"#121110"; buzz(6); render(); if(document.getElementById("sheet").classList.contains("open")&&sheetId){ const y=document.getElementById("sheet").scrollTop; openCardInPlace(sheetId); document.getElementById("sheet").scrollTop=y; } if(document.getElementById("study").classList.contains("open")) renderStudy(); return; }
   if (d.open){ nav={ids:navFrom(),i:-1}; openCard(d.open); if(nav.ids.length>1) hintOnce("sheet","Swipe ← → to move between cards"); return; }
 });
 // iPad / keyboard
@@ -633,7 +775,7 @@ document.addEventListener("keydown", e=>{
 function refreshOpen(id){ render(); if (document.getElementById("sheet").classList.contains("open")) { const y=document.getElementById("sheet").scrollTop; openCardInPlace(id); document.getElementById("sheet").scrollTop=y; } if (document.getElementById("study").classList.contains("open")) renderStudy(); }
 function openCardInPlace(id){ const push=history.pushState; history.pushState=()=>{}; openCard(id); history.pushState=push; }
 document.getElementById("scrim").onclick=()=>history.back();
-window.addEventListener("popstate",()=>{ edge(1,0,null,true); if (document.getElementById("study").classList.contains("open")){ document.getElementById("study").classList.remove("open"); render(); } else closeSheet(); });
+window.addEventListener("popstate",()=>{ const lb=document.getElementById("lb"); if(lb.classList.contains("open")){ lb.classList.remove("open"); return; } edge(1,0,null,true); if (document.getElementById("study").classList.contains("open")){ document.getElementById("study").classList.remove("open"); render(); } else closeSheet(); });
 // swipe down to close sheet
 (()=>{ const sh=document.getElementById("sheet"); let y0=null,x0=0; sh.addEventListener("touchstart",e=>{ y0 = sh.scrollTop<=0 ? e.touches[0].clientY : null; x0=e.touches[0].clientX; },{passive:true}); sh.addEventListener("touchend",e=>{ const t=e.changedTouches[0]; if(y0!==null && t.clientY-y0>90 && Math.abs(t.clientX-x0)<(t.clientY-y0)*.6) history.back(); y0=null; }); })();
 document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible" && cachedAt && Date.now()-new Date(cachedAt).getTime()>30*60*1000) load(); });

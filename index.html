@@ -67,6 +67,35 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 .tl .td{font-size:12.5px;color:var(--t2);font-weight:700;letter-spacing:.04em}
 .tl .th{font-family:var(--serif);font-size:16px;margin:2px 0 4px}
 .on{color:var(--amber)}.ok{color:var(--green)}
+.fpills{display:flex;gap:8px;margin-top:10px}
+.fpill{flex:1;min-width:0;display:flex;align-items:center;gap:6px;padding:9px 10px 9px 12px;border-radius:20px;border:1px solid var(--line);color:var(--t2);font-size:14px}
+.fpill .fl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+.fpill svg{width:16px;height:16px;flex:none;transition:transform .2s}
+.fpill.on{border-color:var(--amber);color:var(--amber)}
+.fpill.open svg.cv{transform:rotate(180deg)}
+.fpill .dot{width:8px;height:8px}
+.pop{position:fixed;z-index:30;background:var(--sheet);border:1px solid var(--line);border-radius:18px;box-shadow:0 12px 40px var(--shadow);padding:10px;opacity:0;transform:translateY(-6px) scale(.98);transform-origin:top center;pointer-events:none;transition:opacity .16s,transform .16s;max-height:60vh;overflow-y:auto}
+.pop.open{opacity:1;transform:none;pointer-events:auto}
+.popscrim{position:fixed;inset:0;z-index:29;display:none}
+.popscrim.open{display:block}
+.opt{display:flex;align-items:center;gap:10px;width:100%;padding:11px 12px;border-radius:12px;font-size:15px;text-align:left}
+.opt:active,.opt.sel{background:var(--raised)}
+.opt.sel{color:var(--amber);font-weight:600}
+.opt .n{margin-left:auto;color:var(--t3);font-size:13px;font-weight:400}
+.cal{width:100%}
+.calh{display:flex;align-items:center;padding:2px 2px 8px}
+.calh b{flex:1;text-align:center;font-family:var(--serif);font-size:17px;font-weight:600}
+.calg{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+.calg .wd{font-size:11px;font-weight:700;color:var(--t3);padding:4px 0}
+.cd{position:relative;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;font-size:14px;color:var(--t3)}
+.cd.has{color:var(--t1);font-weight:600}
+.cd.has::after{content:"";position:absolute;bottom:5px;left:50%;width:4px;height:4px;margin-left:-2px;border-radius:2px;background:var(--amber)}
+.cd.today{box-shadow:inset 0 0 0 1px var(--t3)}
+.cd.sel{background:var(--amber);color:var(--on-amber)}
+.cd.sel::after{background:var(--on-amber)}
+.calf{display:flex;gap:8px;margin-top:8px}
+.calf button{flex:1;padding:9px;border-radius:12px;border:1px solid var(--line);font-size:14px}
+.calf button.on{border-color:var(--amber);color:var(--amber)}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:6px 0 2px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
 .chip{flex:none;padding:6px 12px;border-radius:16px;border:1px solid var(--line);color:var(--t2);font-size:13.5px;white-space:nowrap}
@@ -197,10 +226,11 @@ b{font-weight:700}
 <div class="study" id="study"></div>
 <div class="toast" id="toast"></div>
 <div class="lb" id="lb"></div>
+<div class="popscrim" id="popscrim"></div><div class="pop" id="pop"></div>
 <div class="edge L" id="edgeL"></div><div class="edge R" id="edgeR"></div>
 
 <script>
-const VERSION = "Web v1.9 · 4 Dec 2026";
+const VERSION = "Web v2.0 · 4 Dec 2026";
 const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRPeCfDIRUCQaHNgzPtf1_DamnWkda34CKP63hmw4eXcZrLI2Zk2EjlVk2tIvC1KpO6YGWOahGGgQFV/pub?gid=1757907501&single=true&output=csv";
 
 /* ---------- subjects ---------- */
@@ -297,6 +327,10 @@ const I = {
   undo:'<svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>',
   chev:'<svg viewBox="0 0 24 24" class="chev"><path d="M6 9l6 6 6-6"/></svg>',
   pinI:'<svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
+  cv:'<svg class="cv" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>',
+  cal:'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+  prev:'<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+  next:'<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>',
   link:'<svg viewBox="0 0 24 24" style="width:18px;height:18px;vertical-align:-3px"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>'
 };
 
@@ -560,6 +594,47 @@ function viewToday(){
   <button class="primary" data-study="today">Start revision</button>${groupsHTML(list,"t:")}`:`<div class="empty">${loading?"Loading cards…":"No cards yet."}</div>`}
   <div class="ver">${VERSION}</div>`;
 }
+const shortSub=n=>({"Polity & Governance":"Polity","Environment & Ecology":"Environment","International Relations":"IR","Society & Social Justice":"Society","History & Culture":"History","Science & Tech":"Sci & Tech"})[n]||n;
+const cap=p=>String(p).toLowerCase().replace(/(^|\s)\S/g,m=>m.toUpperCase());
+/* ---------- filter dropdowns: date calendar, subject list, priority list ---------- */
+let popKind=null;
+function ymd(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+function openPop(kind,btn){
+  const pop=document.getElementById("pop");
+  if(popKind===kind){ closePop(); return; }
+  popKind=kind;
+  if(kind==="date" && !bank.calM){ const d=bank.date!=="All"?bank.date:([...new Set(cards.map(c=>c.date).filter(Boolean))].sort().pop()||ymd(new Date())); bank.calM=d.slice(0,7); }
+  pop.innerHTML=popHTML(kind);
+  const r=btn.closest(".fpills").getBoundingClientRect();
+  pop.style.left=r.left+"px"; pop.style.width=r.width+"px"; pop.style.top=(r.bottom+8)+"px";
+  pop.classList.add("open"); document.getElementById("popscrim").classList.add("open");
+  document.querySelectorAll(".fpill").forEach(b=>b.classList.toggle("open",b.dataset.dd===kind));
+}
+function closePop(){ popKind=null; document.getElementById("pop").classList.remove("open"); document.getElementById("popscrim").classList.remove("open"); document.querySelectorAll(".fpill.open").forEach(b=>b.classList.remove("open")); }
+function popHTML(kind){
+  const inOther=k=>cards.filter(c=>(k==="date"||bank.date==="All"||c.date===bank.date)&&(k==="subject"||bank.subject==="All"||c._s.name===bank.subject)&&(k==="prio"||bank.prio==="All"||c.priority===bank.prio));
+  if(kind==="subject"){
+    const base=inOther("subject");
+    return `<button class="opt ${bank.subject==="All"?"sel":""}" data-f="subject" data-v="All">All subjects<span class="n">${base.length}</span></button>`+
+      SUBJECTS.filter(s=>cards.some(c=>c._s.name===s[0])).map(s=>{ const n=base.filter(c=>c._s.name===s[0]).length;
+        return `<button class="opt ${bank.subject===s[0]?"sel":""}" data-f="subject" data-v="${esc(s[0])}"><span class="dot" style="background:${s[1]}"></span>${esc(s[0])}<span class="n">${n}</span></button>`; }).join("");
+  }
+  if(kind==="prio"){
+    const base=inOther("prio");
+    return ["All","VERY HIGH","HIGH","MEDIUM"].map(p=>`<button class="opt ${bank.prio===p?"sel":""}" data-f="prio" data-v="${p}">${p==="All"?"All priorities":cap(p)}<span class="n">${p==="All"?base.length:base.filter(c=>c.priority===p).length}</span></button>`).join("");
+  }
+  // calendar: days with cards are bold with a dot; others are dimmed and not tappable
+  const base=inOther("date"), cnt={}; base.forEach(c=>{ if(c.date) cnt[c.date]=(cnt[c.date]||0)+1; });
+  const [Y,M]=bank.calM.split("-").map(Number), first=new Date(Y,M-1,1), days=new Date(Y,M,0).getDate(), lead=(first.getDay()+6)%7, today=ymd(new Date());
+  const all=Object.keys(cnt).sort(), minM=(all[0]||bank.calM).slice(0,7), maxM=[(all[all.length-1]||bank.calM).slice(0,7),today.slice(0,7)].sort().pop();
+  let g=["M","T","W","T","F","S","S"].map(d=>`<div class="wd">${d}</div>`).join("")+"<div></div>".repeat(lead);
+  for(let d=1;d<=days;d++){ const k=`${Y}-${String(M).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
+    g+= cnt[k] ? `<button class="cd has ${bank.date===k?"sel":""} ${k===today?"today":""}" data-f="date" data-v="${k}" aria-label="${fmtDate(k)}, ${cnt[k]} cards">${d}</button>` : `<div class="cd ${k===today?"today":""}">${d}</div>`; }
+  const mName=first.toLocaleString("en-GB",{month:"long",year:"numeric"});
+  return `<div class="cal"><div class="calh"><button class="iconbtn" data-calm="-1" ${bank.calM<=minM?"disabled style=\"opacity:.3\"":""}>${I.prev}</button><b>${mName}</b><button class="iconbtn" data-calm="1" ${bank.calM>=maxM?"disabled style=\"opacity:.3\"":""}>${I.next}</button></div>
+    <div class="calg">${g}</div>
+    <div class="calf"><button class="${bank.date==="All"?"on":""}" data-f="date" data-v="All">All dates</button>${cnt[today]?`<button class="${bank.date===today?"on":""}" data-f="date" data-v="${today}">Today</button>`:""}</div></div>`;
+}
 function viewBank(){
   const dates = [...new Set(cards.map(c=>c.date).filter(Boolean))].sort().reverse();
   const subs = SUBJECTS.map(s=>s[0]).filter(n=>cards.some(c=>c._s.name===n));
@@ -570,9 +645,11 @@ function viewBank(){
   const chip=(k,v,label)=>`<button class="chip ${bank[k]===v?"sel":""}" data-f="${k}" data-v="${esc(v)}">${esc(label||v)}</button>`;
   return `<header class="top"><div><h1>Bank</h1><div class="sub">${latestOfStories(list).length} topics · ${list.length} cards</div></div><div class="hbtns"><button class="iconbtn" data-mode aria-label="Day or night mode">${document.documentElement.dataset.theme==="light"?I.moon:I.sun}</button><button class="iconbtn" data-refresh>${I.refresh}</button></div></header>
   <input class="search" id="q" placeholder="Search cards, traps, tags" value="${esc(bank.q)}">
-  <div class="chips">${chip("date","All","All dates")}${dates.map(d=>chip("date",d,fmtDate(d))).join("")}</div>
-  <div class="chips">${chip("subject","All","All subjects")}${subs.map(s=>chip("subject",s)).join("")}</div>
-  <div class="chips">${["All","VERY HIGH","HIGH","MEDIUM"].map(p=>chip("prio",p,p==="All"?"All priorities":p)).join("")}</div>
+  <div class="fpills">
+    <button class="fpill ${bank.date!=="All"?"on":""}" data-dd="date">${I.cal}<span class="fl">${bank.date==="All"?"Date":esc(fmtDate(bank.date).replace(/ \d{4}$/,""))}</span>${I.cv}</button>
+    <button class="fpill ${bank.subject!=="All"?"on":""}" data-dd="subject">${bank.subject!=="All"?`<span class="dot" style="background:${subj(bank.subject).color}"></span>`:""}<span class="fl">${bank.subject==="All"?"Subject":esc(shortSub(bank.subject))}</span>${I.cv}</button>
+    <button class="fpill ${bank.prio!=="All"?"on":""}" data-dd="prio"><span class="fl">${bank.prio==="All"?"Priority":esc(cap(bank.prio))}</span>${I.cv}</button>
+  </div>
   ${Object.keys(byDate).sort().reverse().map(d=>`<div class="datehead">${fmtDate(d)}</div>${groupsHTML(byDate[d],"b:"+d+":")}`).join("")||`<div class="empty">No cards match.</div>`}
   <div class="ver">${VERSION}</div>`;
 }
@@ -837,15 +914,17 @@ function renderStudy(enter){
 // a swipe must never also count as a tap
 document.addEventListener("click", e=>{ if(Date.now()-lastDrag<350){ e.stopPropagation(); e.preventDefault(); } }, true);
 document.addEventListener("click", e=>{
-  const t = e.target.closest("[data-tab],[data-save],[data-done],[data-open],[data-coll],[data-refresh],[data-f],[data-study],[data-sclose],[data-reveal],[data-again],[data-got],[data-undo],[data-mode],[data-lb]");
+  const t = e.target.closest("[data-tab],[data-save],[data-done],[data-open],[data-coll],[data-refresh],[data-f],[data-study],[data-sclose],[data-reveal],[data-again],[data-got],[data-undo],[data-mode],[data-lb],[data-dd],[data-calm]");
   if (!t) return;
   const d=t.dataset;
-  if (d.tab){ tab=d.tab; window.scrollTo(0,0); render(); return; }
+  if (d.tab){ closePop(); tab=d.tab; window.scrollTo(0,0); render(); return; }
   if (d.save!==undefined){ e.stopPropagation(); saved.has(d.save)?saved.delete(d.save):saved.add(d.save); persist(); refreshOpen(d.save); return; }
   if (d.done!==undefined){ e.stopPropagation(); revised.has(d.done)?revised.delete(d.done):(revised.add(d.done),again.delete(d.done)); persist(); refreshOpen(d.done); return; }
   if (d.coll){ collapsed[d.coll]=!collapsed[d.coll]; render(); return; }
   if (d.refresh!==undefined){ load(true); return; }
-  if (d.f){ bank[d.f]=d.v; render(); return; }
+  if (d.dd){ openPop(d.dd,t); return; }
+  if (d.calm){ const [y,m]=bank.calM.split("-").map(Number), nd=new Date(y,m-1+(+d.calm),1); bank.calM=ymd(nd).slice(0,7); document.getElementById("pop").innerHTML=popHTML("date"); return; }
+  if (d.f){ bank[d.f]=d.v; if(d.f==="date"&&d.v!=="All") bank.calM=d.v.slice(0,7); closePop(); window.scrollTo(0,0); render(); return; }
   if (d.study){ openStudy(d.study); return; }
   if (d.sclose!==undefined){ history.back(); return; }
   if (d.reveal!==undefined){ st.show=true; renderStudy(); return; }
@@ -858,6 +937,7 @@ document.addEventListener("click", e=>{
 });
 // iPad / keyboard
 document.addEventListener("keydown", e=>{
+  if (popKind && e.key==="Escape"){ closePop(); return; }
   if (e.target.closest&&e.target.closest("input")) return;
   const studyOpen=document.getElementById("study").classList.contains("open"), sheetOpen=document.getElementById("sheet").classList.contains("open");
   if (studyOpen && st.list[st.i]){
@@ -874,6 +954,8 @@ document.addEventListener("keydown", e=>{
 function refreshOpen(id){ render(); if (document.getElementById("sheet").classList.contains("open")) { const y=document.getElementById("sheet").scrollTop; openCardInPlace(id); document.getElementById("sheet").scrollTop=y; } if (document.getElementById("study").classList.contains("open")) renderStudy(); }
 function openCardInPlace(id){ const push=history.pushState; history.pushState=()=>{}; openCard(id); history.pushState=push; }
 document.getElementById("scrim").onclick=()=>history.back();
+document.getElementById("popscrim").onclick=closePop;
+window.addEventListener("scroll",()=>{ if(popKind) closePop(); },{passive:true});
 window.addEventListener("popstate",()=>{ const lb=document.getElementById("lb"); if(lb.classList.contains("open")){ lb.classList.remove("open"); return; } edge(1,0,null,true); if (document.getElementById("study").classList.contains("open")){ document.getElementById("study").classList.remove("open"); render(); } else closeSheet(); });
 // swipe down to close sheet
 (()=>{ const sh=document.getElementById("sheet"); let y0=null,x0=0; sh.addEventListener("touchstart",e=>{ y0 = sh.scrollTop<=0 ? e.touches[0].clientY : null; x0=e.touches[0].clientX; },{passive:true}); sh.addEventListener("touchend",e=>{ const t=e.changedTouches[0]; if(y0!==null && t.clientY-y0>90 && Math.abs(t.clientX-x0)<(t.clientY-y0)*.6) history.back(); y0=null; }); })();

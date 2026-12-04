@@ -170,7 +170,10 @@ b{font-weight:700}
 .edge{position:fixed;top:0;bottom:0;width:3px;z-index:25;pointer-events:none;opacity:0;--sc:var(--amber);background:linear-gradient(180deg,transparent 0,var(--sc) 22%,var(--sc) 78%,transparent 100%);border-radius:2px;filter:drop-shadow(0 0 4px var(--sc)) drop-shadow(0 0 12px var(--sc)) drop-shadow(0 0 28px var(--sc)) saturate(1.4) brightness(1.25)}
 .edge.L{left:0}.edge.R{right:0}
 .edge.fade{transition:opacity .55s ease}
-.pos{font-size:12px;font-weight:700;letter-spacing:.06em;color:var(--t3);font-variant-numeric:tabular-nums;padding:0 4px}
+.pos{font-size:12px;font-weight:700;letter-spacing:.06em;color:var(--t3);font-variant-numeric:tabular-nums;padding:0 2px;white-space:nowrap}
+.pos b{font-weight:800}
+.navb{width:34px;height:34px;border-radius:17px;font-size:22px;line-height:1;color:var(--t2)}
+.navb[disabled]{opacity:.25;pointer-events:none}
 .sbody{touch-action:pan-y;will-change:transform}
 .sbody.enter{animation:enter .38s cubic-bezier(.16,1,.3,1);transform-origin:50% 0}
 @keyframes enter{from{opacity:0;transform:perspective(1100px) translateZ(-90px) rotateX(7deg) translateY(16px)}to{opacity:1;transform:none}}
@@ -234,7 +237,7 @@ b{font-weight:700}
 <div class="edge L" id="edgeL"></div><div class="edge R" id="edgeR"></div>
 
 <script>
-const VERSION = "Web v2.0 · 4 Dec 2026";
+const VERSION = "Web v2.1 · 5 Dec 2026";
 const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRPeCfDIRUCQaHNgzPtf1_DamnWkda34CKP63hmw4eXcZrLI2Zk2EjlVk2tIvC1KpO6YGWOahGGgQFV/pub?gid=1757907501&single=true&output=csv";
 
 /* ---------- subjects ---------- */
@@ -683,7 +686,7 @@ function render(){
 function paneInner(c,ni){
   const vh = c.priority==="VERY HIGH";
   return `
-   <div class="dhead"><span class="dot" style="background:${c._s.color}"></span><span class="meta"><span style="color:${c._s.color}">${esc(c._s.name.toUpperCase())}</span> · <span class="${vh?"p-vh":""}">${esc(c.priority)}</span></span><span class="sp"></span>${ni>=0&&nav.ids.length>1?`<span class="pos">${ni+1} / ${nav.ids.length}</span>`:""}
+   <div class="dhead"><span class="dot" style="background:${c._s.color}"></span><span class="meta"><span style="color:${c._s.color}">${esc(c._s.name.toUpperCase())}</span> · <span class="${vh?"p-vh":""}">${esc(c.priority)}</span></span><span class="sp"></span>${ni>=0&&nav.ids.length>1?posHTML(c,ni):""}
    <button class="iconbtn ${saved.has(c.id)?"on":""}" data-save="${esc(c.id)}">${saved.has(c.id)?I.savedOn:I.saved}</button>
    <button class="iconbtn ${revised.has(c.id)?"ok":""}" data-done="${esc(c.id)}">${revised.has(c.id)?I.checkOn:I.check}</button></div>
    <h2>${md(c.headline)}</h2><div class="date">${fmtDate(c.date)}${c.tag?" · "+esc(c.tag):""}</div>
@@ -695,6 +698,10 @@ function paneInner(c,ni){
    ${c.pyq?`<div class="sec" style="color:var(--grey)">PYQ</div><div class="pyq">${md(c.pyq)}</div>`:""}
    ${c.url?`<a class="srcbtn" href="${esc(c.url)}" target="_blank" rel="noopener">${I.link} Source: ${esc(c.source||"open")}</a>`:""}
    ${c.qa?`<div class="qa">Check: ${esc(c.qa)}</div>`:""}`;
+}
+function posHTML(c,ni){
+  const same=nav.ids.filter(id=>{ const x=cards.find(y=>y.id===id); return x&&x._s.name===c._s.name; }), k=same.indexOf(c.id)+1;
+  return `<button class="navb" data-go="-1" aria-label="Previous card" ${ni<=0?"disabled":""}>‹</button><span class="pos"><b style="color:${c._s.color}">${k}/${same.length}</b> · ${ni+1}/${nav.ids.length}</span><button class="navb" data-go="1" aria-label="Next card" ${ni>=nav.ids.length-1?"disabled":""}>›</button>`;
 }
 let sheetId=null;
 function openCard(id){
@@ -821,7 +828,7 @@ function ghostAt(k){ // k: 0 = waiting at the side, 1 = in place
   anim(ghost,{transform:`perspective(1100px) translateX(${s*w*(1-k)*.62}px) rotateY(${s*-22*(1-k)}deg) scale(${.88+.12*k})`,opacity:.25+.75*k},0);
 }
 function dropGhost(){ if(ghost){ ghost.remove(); ghost=null; } }
-function sheetGo(dir, fromDx=0){
+function sheetGo(dir, fromDx=0, v=0){
   const pane=document.getElementById("pane"), sh=document.getElementById("sheet"), j=nav.i+dir;
   if(sheetBusy||!pane) return;
   if(j<0||j>=nav.ids.length){ dropGhost(); anim(pane,{transform:"none",opacity:1},T(300)); if(fromDx===0){ anim(pane,{transform:`translateX(${-dir*18}px)`},T(90)); setTimeout(()=>anim(pane,{transform:"none"},T(260)),T(90)); } toast(dir>0?"Last card":"First card"); return; }
@@ -829,22 +836,24 @@ function sheetGo(dir, fromDx=0){
   const w=sh.offsetWidth, g=ensureGhost(dir);
   if(g && fromDx===0){ void g.offsetWidth; }
   // current turns away and sinks back while the next card swings forward into place
-  anim(pane,{transform:`perspective(1100px) translateX(${-dir*w*.5}px) rotateY(${-dir*24}deg) scale(.88)`,opacity:0},T(260),"cubic-bezier(.4,0,.6,1)");
-  if(g) anim(g,{transform:"none",opacity:1},T(340),"cubic-bezier(.16,1,.3,1)");
+  // a fast flick leaves fast (momentum), a slow drag or a tap eases out; the next card settles with a small spring
+  const left=Math.max(40,w*.5-Math.abs(fromDx)), sp=Math.abs(v), out=sp>.3?Math.max(150,Math.min(260,left/sp)):240, inn=out+110;
+  anim(pane,{transform:`perspective(1100px) translateX(${-dir*w*.5}px) rotateY(${-dir*24}deg) scale(.88)`,opacity:0},T(out),sp>.3?"cubic-bezier(.2,.6,.4,1)":"cubic-bezier(.4,0,.2,1)");
+  if(g) anim(g,{transform:"none",opacity:1},T(inn),"cubic-bezier(.34,1.32,.64,1)");
   edgeFlash(dir,colorOf(nav.ids[j]));
   setTimeout(()=>{
     dropGhost(); openCardInPlace(nav.ids[j]); sh.scrollTop=0;
     sheetBusy=false;
-  }, T(340));
+  }, T(inn));
 }
 hdrag(document.getElementById("sheet"),{
   pick:()=>nav.ids.length>1&&!sheetBusy?document.getElementById("pane"):null,
   start:()=>{},
-  move:(p,dx)=>{ const w=p.offsetWidth, side=dx<0?1:-1, atEnd=(side>0&&nav.i>=nav.ids.length-1)||(side<0&&nav.i<=0), d=atEnd?dx*.25:dx, k=Math.min(1,Math.abs(d)/w);
+  move:(p,dx)=>{ const w=p.offsetWidth, side=dx<0?1:-1, atEnd=(side>0&&nav.i>=nav.ids.length-1)||(side<0&&nav.i<=0), d=atEnd?Math.sign(dx)*w*.16*(1-Math.exp(-Math.abs(dx)/(w*.4))):dx, k=Math.min(1,Math.abs(d)/w);
     anim(p,{transform:`perspective(1100px) translateX(${d}px) rotateY(${d/w*16}deg) scale(${1-k*.06})`,opacity:1-Math.min(.2,k*.3)},0);
     if(atEnd) dropGhost(); else { ensureGhost(side); ghostAt(Math.min(1,Math.abs(dx)/(w*.9))); }
     edge(side, atEnd?0:Math.min(.9,Math.abs(dx)/(w*.3)), atEnd?null:colorOf(nav.ids[nav.i+side])); },
-  end:(p,dx,v)=>{ if(commit(dx,v,p.offsetWidth,.22)) sheetGo(dx<0?1:-1,dx);
+  end:(p,dx,v)=>{ if(commit(dx,v,p.offsetWidth,.22)) sheetGo(dx<0?1:-1,dx,v);
     else { anim(p,{transform:"none",opacity:1},T(320),"cubic-bezier(.3,1.3,.5,1)"); if(ghost){ const g=ghost; ghost=null; anim(g,{transform:`perspective(1100px) translateX(${g._side*p.offsetWidth*.62}px) rotateY(${-g._side*22}deg) scale(.88)`,opacity:0},T(260)); setTimeout(()=>g.remove(),T(260)); } edge(dx<0?1:-1,0,null,true); } }
 });
 
@@ -922,12 +931,13 @@ function renderStudy(enter){
 // a swipe must never also count as a tap
 document.addEventListener("click", e=>{ if(Date.now()-lastDrag<350){ e.stopPropagation(); e.preventDefault(); } }, true);
 document.addEventListener("click", e=>{
-  const t = e.target.closest("[data-tab],[data-save],[data-done],[data-open],[data-coll],[data-refresh],[data-f],[data-study],[data-sclose],[data-reveal],[data-again],[data-got],[data-undo],[data-mode],[data-lb],[data-dd],[data-calm]");
+  const t = e.target.closest("[data-tab],[data-save],[data-done],[data-open],[data-coll],[data-refresh],[data-f],[data-study],[data-sclose],[data-reveal],[data-again],[data-got],[data-undo],[data-mode],[data-lb],[data-dd],[data-calm],[data-go]");
   if (!t) return;
   const d=t.dataset;
   if (d.tab){ closePop(); tab=d.tab; window.scrollTo(0,0); render(); return; }
   if (d.save!==undefined){ e.stopPropagation(); saved.has(d.save)?saved.delete(d.save):saved.add(d.save); persist(); refreshOpen(d.save); return; }
   if (d.done!==undefined){ e.stopPropagation(); revised.has(d.done)?revised.delete(d.done):(revised.add(d.done),again.delete(d.done)); persist(); refreshOpen(d.done); return; }
+  if (d.go){ e.stopPropagation(); sheetGo(+d.go); return; }
   if (d.coll){ collapsed[d.coll]=!collapsed[d.coll]; render(); return; }
   if (d.refresh!==undefined){ load(true); return; }
   if (d.dd){ openPop(d.dd,t); return; }

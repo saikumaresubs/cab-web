@@ -133,6 +133,11 @@ ul.t li{padding-right:34px}
 .badge.s{background:var(--sbadge);color:var(--sbadgefg)}
 .g{font-weight:700;text-decoration:underline;text-decoration-color:var(--green);text-decoration-thickness:2px;text-underline-offset:3px;color:var(--gtext)}
 .r{font-weight:700;text-decoration:underline;text-decoration-color:var(--red);text-decoration-thickness:2px;text-underline-offset:3px}
+.rv{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.02em;padding:0 6px;margin-left:4px;border-radius:6px;background:var(--raised);color:var(--t2);vertical-align:1px;white-space:nowrap}
+.cz{cursor:pointer;color:transparent!important;text-decoration-color:var(--green);background:var(--raised);border-radius:5px;padding:0 2px;transition:color .15s,background .15s;-webkit-user-select:none;user-select:none}
+.cz.open{color:var(--gtext)!important;background:none}
+.czhint{font-size:12px;color:var(--t3);margin:6px 0 0}
+.due{margin-top:10px;background:none;border:1px solid var(--line);color:var(--t1)}
 b{font-weight:700}
 .pyq{color:var(--t2)}
 .srcbtn{display:block;text-align:center;margin-top:26px;padding:12px;border:1px solid var(--line);border-radius:24px;color:var(--amber);text-decoration:none}
@@ -237,7 +242,7 @@ b{font-weight:700}
 <div class="edge L" id="edgeL"></div><div class="edge R" id="edgeR"></div>
 
 <script>
-const VERSION = "Web v2.1 · 5 Dec 2026";
+const VERSION = "Web v2.2 · 5 Dec 2026";
 const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRPeCfDIRUCQaHNgzPtf1_DamnWkda34CKP63hmw4eXcZrLI2Zk2EjlVk2tIvC1KpO6YGWOahGGgQFV/pub?gid=1757907501&single=true&output=csv";
 
 /* ---------- subjects ---------- */
@@ -263,7 +268,12 @@ const store = {
   set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
 };
 let saved = new Set(store.get("cab.saved",[])), revised = new Set(store.get("cab.revised",[])), again = new Set(store.get("cab.again",[]));
-function persist(){ store.set("cab.saved",[...saved]); store.set("cab.revised",[...revised]); store.set("cab.again",[...again]); }
+let srs = store.get("cab.srs",{});   // spaced revision, per device: id -> {s: step, d: "YYYY-MM-DD" due}
+const SRS_DAYS = [1,3,7,21];
+function persist(){ store.set("cab.saved",[...saved]); store.set("cab.revised",[...revised]); store.set("cab.again",[...again]); store.set("cab.srs",srs); }
+function dayPlus(n){ const d=new Date(); d.setDate(d.getDate()+n); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+function srsGrade(id,got){ const cur=srs[id]; if(got){ const s=cur?Math.min(cur.s+1,SRS_DAYS.length):0; srs[id]= s>=SRS_DAYS.length ? {s,d:"done"} : {s,d:dayPlus(SRS_DAYS[s])}; } else srs[id]={s:0,d:dayPlus(1)}; }
+function dueList(){ const t=dayPlus(0); return cards.filter(c=>srs[c.id]&&srs[c.id].d!=="done"&&srs[c.id].d<=t); }
 
 /* ---------- CSV ---------- */
 function parseCSV(text){
@@ -288,9 +298,10 @@ function md(s){
     .replace(/\+\+(.+?)\+\+/g,'<span class="g">$1</span>')
     .replace(/\*\*(.+?)\*\*/g,'<b>$1</b>')
     .replace(/__(.+?)__/g,'<span class="r">$1</span>')
+    .replace(/↺\s?((?:19|20)\d\d)/g,'<span class="rv" title="Asked in UPSC Prelims $1">PYQ $1</span>')
     .replace(/\s*\[(S|K)\]\s*$/,"");
 }
-function plain(s){ return String(s||"").replace(/\+\+|\*\*|__/g,""); }
+function plain(s){ return String(s||"").replace(/\+\+|\*\*|__|↺/g,""); }
 const LABEL_RE = /^\s*(?:\*\*)?([A-Z][A-Za-z ]{1,20}?)\s*:(?:\*\*)?\s*/;
 function sections(facts){
   const out=[]; if(!facts) return out;
@@ -598,7 +609,7 @@ function viewToday(){
   return `<header class="top"><div><h1>Today</h1><div class="sub">${latest?fmtDate(latest):""}${loading?" · updating…":""}</div></div><div class="hbtns"><button class="iconbtn" data-mode aria-label="Day or night mode">${document.documentElement.dataset.theme==="light"?I.moon:I.sun}</button><button class="iconbtn" data-refresh aria-label="Refresh">${I.refresh}</button></div></header>
   ${err?`<div class="banner">${esc(err)}</div>`:""}
   ${list.length?`<div class="progress"><div class="sub">${done} of ${list.length} revised</div><div class="bar"><i style="width:${list.length?done/list.length*100:0}%"></i></div></div>
-  <button class="primary" data-study="today">Start revision</button>${groupsHTML(list,"t:")}`:`<div class="empty">${loading?"Loading cards…":"No cards yet."}</div>`}
+  <button class="primary" data-study="today">Start revision</button>${(()=>{ const n=dueList().length; return n?`<button class="primary due" data-study="due">Spaced revision · ${n} due</button>`:""; })()}${groupsHTML(list,"t:")}`:`<div class="empty">${loading?"Loading cards…":"No cards yet."}</div>`}
   <div class="ver">${VERSION}</div>`;
 }
 const shortSub=n=>({"Polity & Governance":"Polity","Environment & Ecology":"Environment","International Relations":"IR","Society & Social Justice":"Society","History & Culture":"History","Science & Tech":"Sci & Tech"})[n]||n;
@@ -873,17 +884,18 @@ function stamp(k,o){ const s=document.querySelector(".stamp."+k); if(s) s.style.
 /* ---------- study mode ---------- */
 let st = {list:[],i:0,show:false,hist:[],got:0,ag:0,busy:false};
 function openStudy(kind){
-  const list = kind==="again" ? cards.filter(c=>again.has(c.id)) : groupBySubject(todayList().list).flatMap(g=>g.items);
+  const list = kind==="again" ? cards.filter(c=>again.has(c.id)) : kind==="due" ? groupBySubject(dueList()).flatMap(g=>g.items) : groupBySubject(todayList().list).flatMap(g=>g.items);
   if (!list.length) return;
-  const first=list.findIndex(c=>!revised.has(c.id));
+  const first=kind==="due"?0:list.findIndex(c=>!revised.has(c.id));
   st={list,i:first<0?0:first,show:false,hist:[],got:0,ag:0,busy:false};
   document.getElementById("study").classList.add("open"); renderStudy(); history.pushState({study:1},"");
   hintOnce("study","Swipe → Got it  ·  ← Revise again");
 }
 function grade(kind){
   const c=st.list[st.i]; if(!c) return;
-  st.hist.push({i:st.i,rev:revised.has(c.id),ag:again.has(c.id),kind});
+  st.hist.push({i:st.i,rev:revised.has(c.id),ag:again.has(c.id),kind,srs:srs[c.id]?{...srs[c.id]}:null});
   if(kind==="got"){ revised.add(c.id); again.delete(c.id); st.got++; } else { again.add(c.id); revised.delete(c.id); st.ag++; }
+  srsGrade(c.id, kind==="got");
   persist(); st.i++; st.show=false; renderStudy();
 }
 function fling(kind){
@@ -898,14 +910,16 @@ function undoStudy(){
   const h=st.hist.pop(); if(!h) return;
   const c=st.list[h.i];
   h.rev?revised.add(c.id):revised.delete(c.id); h.ag?again.add(c.id):again.delete(c.id);
+  if(h.srs) srs[c.id]=h.srs; else delete srs[c.id];
   h.kind==="got"?st.got--:st.ag--; persist(); st.i=h.i; st.show=false; renderStudy(0); buzz(6);
 }
+function cloze(html,open){ return open?html:html.replace(/<span class="g">/g,'<span class="g cz" data-cz>'); }
 function studyInner(c,show){
   return `<div class="meta"><span class="dot" style="background:${c._s.color}"></span><span style="color:${c._s.color}">${esc(c._s.name.toUpperCase())}</span> · <span class="${c.priority==="VERY HIGH"?"p-vh":""}">${esc(c.priority)}</span></div>
    <h2 style="font-family:var(--serif);font-size:23px;line-height:1.32;margin:10px 0 4px">${md(c.headline)}</h2><div class="date">${fmtDate(c.date)}</div>
    ${visSlot(c,"top")}
-   <div class="sec">KEY FACTS</div>${factsHTML(c.facts)}
-   ${show?`${c.traps?`<div class="sec">TRAP FACTS</div>${trapsHTML(c.traps)}`:""}${visSlot(c,"traps")}${c.pyq?`<div class="sec" style="color:var(--grey)">PYQ</div><div class="pyq">${md(c.pyq)}</div>`:""}`:`<button class="reveal" data-reveal style="width:100%">Tap to reveal traps</button>`}`;
+   <div class="sec">KEY FACTS</div>${cloze(factsHTML(c.facts),show)}${show?"":`<div class="czhint">Tap a blank to check your answer</div>`}
+   ${show?`${c.traps?`<div class="sec">TRAP FACTS</div>${trapsHTML(c.traps)}`:""}${visSlot(c,"traps")}${c.pyq?`<div class="sec" style="color:var(--grey)">PYQ</div><div class="pyq">${md(c.pyq)}</div>`:""}`:`<button class="reveal" data-reveal style="width:100%">Reveal answers and traps</button>`}`;
 }
 function renderStudy(enter){
   const c = st.list[st.i], el=document.getElementById("study");
@@ -931,6 +945,7 @@ function renderStudy(enter){
 // a swipe must never also count as a tap
 document.addEventListener("click", e=>{ if(Date.now()-lastDrag<350){ e.stopPropagation(); e.preventDefault(); } }, true);
 document.addEventListener("click", e=>{
+  const z=e.target.closest("[data-cz]"); if(z){ e.stopPropagation(); z.classList.toggle("open"); buzz(4); return; }
   const t = e.target.closest("[data-tab],[data-save],[data-done],[data-open],[data-coll],[data-refresh],[data-f],[data-study],[data-sclose],[data-reveal],[data-again],[data-got],[data-undo],[data-mode],[data-lb],[data-dd],[data-calm],[data-go]");
   if (!t) return;
   const d=t.dataset;

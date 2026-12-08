@@ -183,8 +183,14 @@ const SUBS=()=>[...new Set(D.map(d=>d.s))];
 function chips(){const f=[["all","All"],["bm","★ Saved"],["todo","Not done"]];
   $("#chips").innerHTML=f.map(([k,l])=>`<button class="chip ${view.f===k?"on":""}" data-f="${k}">${l}</button>`).join("")+SUBS().map(s=>`<button class="chip ${view.s===s?"on":""}" data-s="${esc(s)}">${esc(s)}</button>`).join("");}
 const keep=i=>view.f==="bm"?BM[D[i].id]:view.f==="todo"?!DONE[D[i].id]:true;
+/* back gesture / back button = one step back inside the PYQ Bank */
+const STK=[];
+const snap=()=>({s:view.s,t:view.t,hot:view.hot,f:view.f,deck:DECK?Object.assign({},DECK):null,y:scrollY});
+function push(){STK.push(snap());try{history.pushState({pyq:STK.length},"")}catch(e){}}
+addEventListener("popstate",()=>{const p=STK.pop();if(!p)return;view.s=p.s;view.t=p.t;view.hot=p.hot;view.f=p.f;DECK=p.deck;render();requestAnimationFrame(()=>scrollTo(0,p.y))});
+const back=()=>{if(STK.length)history.back();else{DECK=null;view.hot=0;view.s=null;render()}};
 let DECK=null; // {ids,k,title,back:"topic"|"search"|"hot"}
-function deck(ids,k,title,back){DECK={ids,k:k||0,title,back};render();scrollTo(0,0)}
+function deck(ids,k,title,back){push();DECK={ids,k:k||0,title,back};render();scrollTo(0,0)}
 function hotList(){const h={},n={};D.forEach((d,i)=>{const c=newsFor(i).filter(recent).length;n[d.s+"|"+d.t]=(n[d.s+"|"+d.t]||0)+1;if(c)h[d.s+"|"+d.t]=(h[d.s+"|"+d.t]||0)+1});
   return Object.keys(h).map(k=>({k,s:k.split("|")[0],t:k.split("|")[1],q:n[k],hot:h[k],score:n[k]*(1+h[k])})).sort((a,b)=>b.score-a.score)}
 function render(){
@@ -213,15 +219,15 @@ document.addEventListener("touchend",e=>{if(!DECK||tx==null)return;const dx=e.ch
 document.addEventListener("keydown",e=>{if(DECK&&e.key==="ArrowRight")go(1);if(DECK&&e.key==="ArrowLeft")go(-1)});
 document.addEventListener("click",e=>{const t=e.target.closest("button");if(!t)return;const d=t.dataset;
   if(d.dk){go(+d.dk);return}
-  if(d.dback!==undefined){const b=DECK.back;DECK=null;if(b==="hot"){view.hot=1;view.s=null}render();scrollTo(0,0);return}
-  if(d.sdeck!==undefined){const m=$("#m");DECK={ids:m._ids,k:+d.sdeck,title:"Search: "+$("#q").value.trim(),back:"search",Q:m._Q};render();scrollTo(0,0);return}
-  if(d.hotv!==undefined){view.hot=1;view.s=null;render();scrollTo(0,0);return}
+  if(d.dback!==undefined){back();return}
+  if(d.sdeck!==undefined){const m=$("#m");push();DECK={ids:m._ids,k:+d.sdeck,title:"Search: "+$("#q").value.trim(),back:"search",Q:m._Q};render();scrollTo(0,0);return}
+  if(d.hotv!==undefined){push();view.hot=1;view.s=null;render();scrollTo(0,0);return}
   if(d.hot!==undefined){const x=$("#m")._hot[+d.hot];view.s=x.s;deck(topicIds(x.s,x.t),0,x.t,"hot");return}
   if(d.f){view.f=d.f;shown=PAGE;render();return}
-  if(d.s!==undefined){DECK=null;view.hot=0;view.s=view.s===d.s&&!view.t&&$("#q").value?null:d.s;view.t=null;shown=PAGE;render();scrollTo(0,0);return}
+  if(d.s!==undefined){push();DECK=null;view.hot=0;view.s=view.s===d.s&&!view.t&&$("#q").value?null:d.s;view.t=null;shown=PAGE;render();scrollTo(0,0);return}
   if(d.t!==undefined){deck(topicIds(view.s,d.t),0,d.t,"topic");return}
-  if(d.back!==undefined){view.t=null;render();return}
-  if(d.home!==undefined){view.s=null;view.t=null;view.hot=0;DECK=null;render();return}
+  if(d.back!==undefined){back();return}
+  if(d.home!==undefined){back();return}
   if(d.more!==undefined){shown+=PAGE;render();return}
   if(d.rv){const c=$("#c"+d.rv);c.classList.toggle("rev");const x=D[+d.rv];c.querySelectorAll(".opt")[x.a]?.classList.toggle("ok",c.classList.contains("rev"));t.textContent=c.classList.contains("rev")?"Hide answer":"Show answer";return}
   if(d.o){const[i,k]=d.o.split(":").map(Number),c=$("#c"+i),x=D[i];c.classList.add("rev");c.querySelectorAll(".opt").forEach((b,j)=>{b.classList.toggle("ok",j===x.a);b.classList.toggle("bad",j===k&&k!==x.a)});c.querySelector("[data-rv]").textContent="Hide answer";return}

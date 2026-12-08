@@ -12,6 +12,8 @@
   nav.tabs .row{position:absolute;inset:0;display:flex}
   nav.tabs .row button{flex:1;min-width:0!important;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--inkfg,#d9d2c4);font:500 11.5px/1 var(--sans);background:none;border:0;padding:0;-webkit-tap-highlight-color:transparent;transition:color .25s}
   nav.tabs .row button svg{width:22px;height:22px;transition:transform .35s cubic-bezier(.32,.72,0,1),opacity .2s}
+  nav.tabs .row button.hov:not(.sel) span{color:var(--amber)}
+  nav.tabs{touch-action:none}
   nav.tabs .row button.sel svg{transform:translateY(-6px) scale(.6);opacity:0}
   nav.tabs .row button.sel span{color:var(--amber);font-weight:700;transform:translateY(9px)}
   nav.tabs .row button span{transition:transform .35s cubic-bezier(.32,.72,0,1),color .25s}
@@ -36,7 +38,7 @@
     el = nav; items = list;
     nav.innerHTML = `<div class="nb"></div><div class="row">${list.map(([k, l, ic]) => `<button data-tab="${k}" aria-label="${l}">${ic}<span>${l}</span></button>`).join("")}</div>
       <div class="bub"><svg class="ring" viewBox="0 0 66 66"><circle class="bg" cx="33" cy="33" r="30"/><circle class="fg" cx="33" cy="33" r="30" stroke-dasharray="${C}" stroke-dashoffset="${C}"/></svg><span class="ico"></span></div>`;
-    bub = nav.querySelector(".bub"); btns = [...nav.querySelectorAll(".row button")];
+    bub = nav.querySelector(".bub"); btns = [...nav.querySelectorAll(".row button")]; nav._drag = 0; bind();
   }
   const centre = i => { const b = btns[i], r = el.getBoundingClientRect(), q = b.getBoundingClientRect(); return q.left - r.left + q.width / 2; };
   function paint() { el.style.setProperty("--x", x + "px"); bub.style.transform = `translate3d(${x}px,0,0)`; }
@@ -62,6 +64,30 @@
   /* glide to a tab, then run fn (used before leaving the page) */
   N.go = function (key, fn) { const i = items.findIndex(t => t[0] === key); if (i < 0 || RM) { fn(); return; } N.render(el, items, key); setTimeout(fn, 300); };
   N.progress = function (p) { prog = Object.assign(prog, p); if (bub) ring(); };
+  /* slide along the bar: the bubble and notch follow the finger 1:1, the label under the finger lights up,
+     release snaps (with the finger's speed) to the nearest tab and opens it */
+  let dragging = false, sx0 = 0, x0 = 0, hist = [], moved = false, hover = -1;
+  const nearest = px => { let best = 0, bd = 1e9; btns.forEach((b, j) => { const d = Math.abs(centre(j) - px); if (d < bd) { bd = d; best = j; } }); return best; };
+  function bind() {
+    if (!el || el._drag) return; el._drag = 1;
+    el.addEventListener("touchstart", e => { const t = e.touches[0]; dragging = true; moved = false; sx0 = t.clientX; x0 = x; hist = [[e.timeStamp, t.clientX]]; cancelAnimationFrame(raf); raf = 0; v = 0; }, {passive: true});
+    el.addEventListener("touchmove", e => { if (!dragging) return; const t = e.touches[0], dx = t.clientX - sx0;
+      if (!moved && Math.abs(dx) < 6) return; moved = true; e.preventDefault(); el.classList.remove("mini");
+      const lo = centre(0), hi = centre(btns.length - 1); let nx = x0 + dx; if (nx < lo) nx = lo - (lo - nx) * .25; if (nx > hi) nx = hi + (nx - hi) * .25; // soft edges
+      x = nx; paint(); hist.push([e.timeStamp, t.clientX]); if (hist.length > 5) hist.shift();
+      const h = nearest(x); if (h !== hover) { hover = h; btns.forEach((b, j) => b.classList.toggle("hov", j === h)); setIcon(h); if (navigator.vibrate) try { navigator.vibrate(4); } catch (_) {} } }, {passive: false});
+    const end = e => { if (!dragging) return; dragging = false; btns.forEach(b => b.classList.remove("hov"));
+      if (!moved) return; // a plain tap: the button's own click does the work
+      e.preventDefault && e.cancelable && e.preventDefault();
+      const a = hist[0], b = hist[hist.length - 1], vel = (b[1] - a[1]) / Math.max(16, b[0] - a[0]) * 1000; // px/s
+      const j = nearest(x + vel * .12); hover = -1; v = vel * .5; target = centre(j);
+      const key = items[j][0]; el._swallow = Date.now();
+      if (j === cur) { if (!raf) raf = requestAnimationFrame(step); setIcon(j); return; }
+      cur = j; btns.forEach((bb, k) => bb.classList.toggle("sel", k === j)); setIcon(j); if (!raf) raf = requestAnimationFrame(step);
+      setTimeout(() => btns[j].click(), 180); }; // let the bubble settle a little, then open the tab
+    el.addEventListener("touchend", end, {passive: false}); el.addEventListener("touchcancel", end, {passive: true});
+    el.addEventListener("click", e => { if (el._swallow && Date.now() - el._swallow < 150 && e.isTrusted) { e.stopPropagation(); e.preventDefault(); } }, true); // the release is not a tap
+  }
   addEventListener("resize", () => { if (el && cur >= 0) { target = x = centre(cur); paint(); } });
   // shrink while reading down a list, restore when scrolling up
   let ly = scrollY, acc = 0;

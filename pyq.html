@@ -58,6 +58,9 @@ main{padding:12px 16px 90px;max-width:760px;margin:0 auto}
 mark{background:var(--amberbg);color:var(--amber);border-radius:3px;padding:0 1px}
 .more{display:block;margin:6px auto 20px;color:var(--amber);border:.5px solid var(--line);border-radius:10px;padding:10px 18px}
 .news{margin-top:10px;font-size:13px;color:var(--t3)}.news a{display:block;color:var(--amber);text-decoration:none;margin-top:3px}.news small{color:var(--t3)}
+.dk{display:flex;align-items:baseline;gap:10px;margin-bottom:8px}.dkt{font-family:var(--serif);font-size:16px;color:var(--t2);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dnav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-between;align-items:center;padding:10px 18px calc(10px + env(safe-area-inset-bottom));background:var(--bg);border-top:.5px solid var(--line);z-index:6}.dnav button{color:var(--amber);font-size:16px;padding:6px 10px}.dnav button[disabled]{color:var(--t3)}.dnav span{color:var(--t2);font-size:14px}
+.lnk{color:var(--amber);font-size:13px}.hotb{border-color:var(--amber)}
 .empty{color:var(--t2);text-align:center;padding:40px 10px}
 </style></head><body>
 <header>
@@ -180,34 +183,52 @@ const SUBS=()=>[...new Set(D.map(d=>d.s))];
 function chips(){const f=[["all","All"],["bm","★ Saved"],["todo","Not done"]];
   $("#chips").innerHTML=f.map(([k,l])=>`<button class="chip ${view.f===k?"on":""}" data-f="${k}">${l}</button>`).join("")+SUBS().map(s=>`<button class="chip ${view.s===s?"on":""}" data-s="${esc(s)}">${esc(s)}</button>`).join("");}
 const keep=i=>view.f==="bm"?BM[D[i].id]:view.f==="todo"?!DONE[D[i].id]:true;
+let DECK=null; // {ids,k,title,back:"topic"|"search"|"hot"}
+function deck(ids,k,title,back){DECK={ids,k:k||0,title,back};render();scrollTo(0,0)}
+function hotList(){const h={},n={};D.forEach((d,i)=>{const c=newsFor(i).filter(recent).length;n[d.s+"|"+d.t]=(n[d.s+"|"+d.t]||0)+1;if(c)h[d.s+"|"+d.t]=(h[d.s+"|"+d.t]||0)+1});
+  return Object.keys(h).map(k=>({k,s:k.split("|")[0],t:k.split("|")[1],q:n[k],hot:h[k],score:n[k]*(1+h[k])})).sort((a,b)=>b.score-a.score)}
 function render(){
   chips(); const q=$("#q").value.trim(), m=$("#m");
+  if(DECK){const {ids,k,title}=DECK, i=ids[k];
+    $("#cnt").textContent=(k+1)+" / "+ids.length;
+    m.innerHTML=`<div class="dk"><button class="crumb" data-dback>‹ ${esc(DECK.back==="search"?"Results":DECK.back==="hot"?"Hot topics":view.s||"Back")}</button><span class="dkt">${esc(title)}</span></div>`+card(i,DECK.Q)+
+      `<div class="dnav"><button data-dk="-1" ${k?"":"disabled"}>‹ Prev</button><span>${k+1} / ${ids.length}</span><button data-dk="1" ${k<ids.length-1?"":"disabled"}>Next ›</button></div>`;return}
+  if(view.hot){const L=hotList();$("#cnt").textContent=L.length+" hot topics";
+    m.innerHTML=`<button class="crumb" data-home>‹ All subjects</button><p class="hint">Topics UPSC keeps asking that are in the news now (last 30 days). Rank = PYQs × news links.</p>`+(L.length?L.map((x,j)=>`<button class="topic" data-hot="${j}"><b>🔥 ${esc(x.t)}</b><small>${esc(x.s)} · ${x.q} PYQs · ${x.hot} linked to recent news</small></button>`).join(""):'<p class="empty">Open the main app once so the PYQ Bank can see your current-affairs cards.</p>');m._hot=L;return}
   if(q){const r=search(q);let ids=r.ids.filter(keep);if(view.s)ids=ids.filter(i=>D[i].s===view.s);
-    $("#cnt").textContent=ids.length+" found";
-    m.innerHTML=ids.length?`<p class="hint">Ranked by relevance${r.Q.years?` · ${r.Q.years[0]}${r.Q.years[1]!==r.Q.years[0]?"–"+r.Q.years[1]:""}`:""}${r.Q.neg.length?" · excluding "+r.Q.neg.join(", "):""}</p>`+ids.slice(0,shown).map(i=>card(i,r.Q)).join("")+(ids.length>shown?`<button class="more" data-more>Show more (${ids.length-shown})</button>`:""):`<p class="empty">No question matches “${esc(q)}”.</p>`;return}
-  if(view.t){const ids=D.map((_,i)=>i).filter(i=>D[i].s===view.s&&D[i].t===view.t&&keep(i));$("#cnt").textContent=ids.length+" Qs";
-    m.innerHTML=`<button class="crumb" data-back>‹ ${esc(view.s)}</button><h2 style="font-family:var(--serif);font-size:19px;margin:0 0 12px">${esc(view.t)}</h2>`+ids.map(i=>card(i)).join("");return}
+    $("#cnt").textContent=ids.length+" found"; m._ids=ids; m._Q=r.Q;
+    m.innerHTML=ids.length?`<p class="hint">Ranked by relevance${r.Q.years?` · ${r.Q.years[0]}${r.Q.years[1]!==r.Q.years[0]?"–"+r.Q.years[1]:""}`:""}${r.Q.neg.length?" · excluding "+r.Q.neg.join(", "):""} · <button class="lnk" data-sdeck="0">Attempt as slides ›</button></p>`+ids.slice(0,shown).map((i,j)=>card(i,r.Q).replace('<div class="meta">',`<div class="meta"><button class="lnk" data-sdeck="${j}">▶</button>`)).join("")+(ids.length>shown?`<button class="more" data-more>Show more (${ids.length-shown})</button>`:""):`<p class="empty">No question matches “${esc(q)}”.</p>`;return}
   if(view.s){const g={};D.forEach((d,i)=>{if(d.s===view.s&&keep(i))(g[d.t]=g[d.t]||[]).push(d.y)});
     const ts=Object.keys(g).sort((a,b)=>g[b].length-g[a].length||Math.max(...g[b])-Math.max(...g[a]));
     const hot=hotTopics(view.s); ts.sort((a,b)=>(hot[b]?1:0)-(hot[a]?1:0));
     $("#cnt").textContent=ts.length+" topics";
     m.innerHTML=`<button class="crumb" data-home>‹ All subjects</button>`+ts.map(t=>{const ys=[...new Set(g[t])].sort((a,b)=>b-a);return `<button class="topic" data-t="${esc(t)}"><b>${hot[t]?"🔥 ":""}${esc(t)}</b><small>${g[t].length} Q · ${ys.join(", ")}${hot[t]?` · ${hot[t]} Q linked to news (30 days)`:""}</small></button>`}).join("");return}
   const c={};D.forEach((d,i)=>{if(keep(i))c[d.s]=(c[d.s]||0)+1});$("#cnt").textContent=D.length+" Qs · 2013–2026";
-  m.innerHTML=`<p class="hint">Smart search understands typos, word forms, acronyms (CPI, RBI, IUCN), years (2023 or 2019-2024), "exact phrases" and -excluded words.</p>`+SUBS().map(s=>`<button class="subj" data-s="${esc(s)}"><b>${esc(s)}</b><span>${c[s]||0} Q</span></button>`).join("");
+  m.innerHTML=`<button class="subj hotb" data-hotv><b>🔥 Hot topics</b><span>asked often + in news now</span></button><p class="hint">Smart search understands typos, word forms, acronyms (CPI, RBI, IUCN), years (2023 or 2019-2024), "exact phrases" and -excluded words.</p>`+SUBS().map(s=>`<button class="subj" data-s="${esc(s)}"><b>${esc(s)}</b><span>${c[s]||0} Q</span></button>`).join("");
 }
+function topicIds(s,t){return D.map((_,i)=>i).filter(i=>D[i].s===s&&D[i].t===t&&keep(i))}
+function go(dir){if(!DECK)return;const k=DECK.k+dir;if(k<0||k>=DECK.ids.length)return;DECK.k=k;render();scrollTo(0,0)}
+let tx=null,ty=null;document.addEventListener("touchstart",e=>{if(!DECK)return;tx=e.touches[0].clientX;ty=e.touches[0].clientY},{passive:true});
+document.addEventListener("touchend",e=>{if(!DECK||tx==null)return;const dx=e.changedTouches[0].clientX-tx,dy=e.changedTouches[0].clientY-ty;tx=null;if(Math.abs(dx)>60&&Math.abs(dx)>1.5*Math.abs(dy))go(dx<0?1:-1)},{passive:true});
+document.addEventListener("keydown",e=>{if(DECK&&e.key==="ArrowRight")go(1);if(DECK&&e.key==="ArrowLeft")go(-1)});
 document.addEventListener("click",e=>{const t=e.target.closest("button");if(!t)return;const d=t.dataset;
+  if(d.dk){go(+d.dk);return}
+  if(d.dback!==undefined){const b=DECK.back;DECK=null;if(b==="hot"){view.hot=1;view.s=null}render();scrollTo(0,0);return}
+  if(d.sdeck!==undefined){const m=$("#m");DECK={ids:m._ids,k:+d.sdeck,title:"Search: "+$("#q").value.trim(),back:"search",Q:m._Q};render();scrollTo(0,0);return}
+  if(d.hotv!==undefined){view.hot=1;view.s=null;render();scrollTo(0,0);return}
+  if(d.hot!==undefined){const x=$("#m")._hot[+d.hot];view.s=x.s;deck(topicIds(x.s,x.t),0,x.t,"hot");return}
   if(d.f){view.f=d.f;shown=PAGE;render();return}
-  if(d.s!==undefined){view.s=view.s===d.s&&!view.t&&$("#q").value?null:d.s;view.t=null;shown=PAGE;render();scrollTo(0,0);return}
-  if(d.t!==undefined){view.t=d.t;render();scrollTo(0,0);return}
+  if(d.s!==undefined){DECK=null;view.hot=0;view.s=view.s===d.s&&!view.t&&$("#q").value?null:d.s;view.t=null;shown=PAGE;render();scrollTo(0,0);return}
+  if(d.t!==undefined){deck(topicIds(view.s,d.t),0,d.t,"topic");return}
   if(d.back!==undefined){view.t=null;render();return}
-  if(d.home!==undefined){view.s=null;view.t=null;render();return}
+  if(d.home!==undefined){view.s=null;view.t=null;view.hot=0;DECK=null;render();return}
   if(d.more!==undefined){shown+=PAGE;render();return}
   if(d.rv){const c=$("#c"+d.rv);c.classList.toggle("rev");const x=D[+d.rv];c.querySelectorAll(".opt")[x.a]?.classList.toggle("ok",c.classList.contains("rev"));t.textContent=c.classList.contains("rev")?"Hide answer":"Show answer";return}
   if(d.o){const[i,k]=d.o.split(":").map(Number),c=$("#c"+i),x=D[i];c.classList.add("rev");c.querySelectorAll(".opt").forEach((b,j)=>{b.classList.toggle("ok",j===x.a);b.classList.toggle("bad",j===k&&k!==x.a)});c.querySelector("[data-rv]").textContent="Hide answer";return}
   if(d.bm){const x=D[+d.bm];BM[x.id]?delete BM[x.id]:BM[x.id]=1;SV("pyq_bm",BM);t.classList.toggle("on");t.textContent=BM[x.id]?"★":"☆";return}
   if(d.dn){const x=D[+d.dn];DONE[x.id]?delete DONE[x.id]:DONE[x.id]=1;SV("pyq_done",DONE);t.classList.toggle("on");t.textContent=DONE[x.id]?"✓ Done":"Mark done";return}
 });
-let tm;$("#q").addEventListener("input",()=>{clearTimeout(tm);tm=setTimeout(()=>{shown=PAGE;render()},180)});
+let tm;$("#q").addEventListener("input",()=>{clearTimeout(tm);tm=setTimeout(()=>{shown=PAGE;DECK=null;view.hot=0;render()},180)});
 fetch("data/pyq/all.json").then(r=>r.json()).then(j=>{D=j;build();if(CA.length)PYQ.ready.then(()=>{NEWS=1;render()});const u=new URLSearchParams(location.search).get("q");if(u)$("#q").value=u;render()})
  .catch(()=>{$("#m").innerHTML='<p class="empty">Could not load questions. Check your connection.</p>'});
 if(typeof module!=="undefined")module.exports={};

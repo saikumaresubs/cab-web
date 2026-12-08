@@ -1,6 +1,6 @@
 // Offline shell: serve the page from cache when there is no network; always try network first.
 // Pictures (map tiles, Wikimedia images): cache-first, so anything already seen also works offline.
-const C = "cab-shell-v19", IMG = "cab-img-v2", IMG_MAX = 400;
+const C = "cab-shell-v20", IMG = "cab-img-v2", IMG_MAX = 400;
 const IMG_HOSTS = /^server\.arcgisonline\.com$|^tile\.openstreetmap\.org$|^upload\.wikimedia\.org$/;
 self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(["./", "index.html", "manifest.json", "pyq.html", "pyq-core.js", "nav.js"]))); });
 self.addEventListener("activate", e => e.waitUntil(

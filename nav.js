@@ -22,7 +22,7 @@
   nav.tabs .cb svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
   nav.tabs .cb.hold{transform:scale(1.12);border-radius:24px}
   .cpad{position:fixed;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;z-index:99;pointer-events:none;border:2.5px solid var(--amber);background:rgba(232,163,61,.18);box-shadow:0 0 0 6px rgba(232,163,61,.12);opacity:0;transition:opacity .15s,width .12s,height .12s,margin .12s;will-change:transform}
-  .cpad.on{opacity:1}.cpad.press{width:22px;height:22px;margin:-11px 0 0 -11px;background:rgba(232,163,61,.45)}
+  .cpad.on{opacity:1}.cpad.wait{animation:cpw 1.2s ease-in-out infinite}@keyframes cpw{50%{box-shadow:0 0 0 12px rgba(232,163,61,.08)}}.cpad.press{width:22px;height:22px;margin:-11px 0 0 -11px;background:rgba(232,163,61,.45)}
   .cpad-hl{outline:2px solid var(--amber)!important;outline-offset:2px;border-radius:8px}
   nav.tabs.mini{transform:translateY(14px) scale(.9)}
   :root{--ink:#1f1d19;--inkfg:#bdb5a6;--dropbg:rgba(232,163,61,.16)}
@@ -116,12 +116,28 @@
       if (!hold) { if (Math.hypot(e.clientX - sx, e.clientY - sy) > 8) { clearTimeout(holdT); start(); } else return; }
       const sp = Math.hypot(dx, dy), gain = 2.4 + Math.min(2.6, sp * .14); // trackpad acceleration (stronger: the thumb has little room)
       cx = Math.max(6, Math.min(innerWidth - 6, cx + dx * gain)); cy = Math.max(6, Math.min(innerHeight - 6, cy + dy * gain)); travel += sp; place(); mark(); });
+    const fire = () => { cur2.classList.add("press"); setTimeout(() => { cur2.classList.remove("press", "on", "wait"); const u = under(); if (hl) hl.classList.remove("cpad-hl");
+        if (u.inFrame) u.e.contentWindow.postMessage({cabPtr: {x: cx, y: cy, tap: 1}}, "*"); else if (hl) hl.click(); else if (u.e) u.e.click();
+        if (navigator.vibrate) try { navigator.vibrate(9); } catch (_) {} hl = null; }, 110); };
+    /* after the first lift the pointer stays: the WHOLE screen becomes the trackpad.
+       Drag anywhere to keep moving the ring · quick tap anywhere = tap under the ring · idle 4 s or tap the centre button = cancel */
+    let pad = null, idle = 0;
+    const exitPad = (tap) => { clearTimeout(idle); cancelAnimationFrame(scrollRaf); if (pad) { pad.remove(); pad = null; } if (tap) fire(); else { cur2.classList.remove("on", "wait"); if (hl) { hl.classList.remove("cpad-hl"); hl = null; } } };
+    const armIdle = () => { clearTimeout(idle); idle = setTimeout(() => exitPad(false), 4000); };
+    const sticky = () => { pad = document.createElement("div"); pad.style.cssText = "position:fixed;inset:0;z-index:98;touch-action:none;background:transparent"; document.body.appendChild(pad);
+      cur2.classList.add("wait"); armIdle();
+      let p2 = null, t1 = 0, mv = 0, qx = 0, qy = 0;
+      pad.addEventListener("pointerdown", e => { p2 = e.pointerId; try { pad.setPointerCapture(p2); } catch (_) {} t1 = Date.now(); mv = 0; qx = e.clientX; qy = e.clientY; clearTimeout(idle); cur2.classList.remove("wait"); scrollRaf = requestAnimationFrame(edgeScroll); });
+      pad.addEventListener("pointermove", e => { if (p2 !== e.pointerId) return; const dx = e.clientX - qx, dy = e.clientY - qy; qx = e.clientX; qy = e.clientY; const sp = Math.hypot(dx, dy); mv += sp;
+        const gain = 1.6 + Math.min(2.2, sp * .12); cx = Math.max(6, Math.min(innerWidth - 6, cx + dx * gain)); cy = Math.max(6, Math.min(innerHeight - 6, cy + dy * gain)); place(); mark(); });
+      const up2 = e => { if (p2 !== e.pointerId) return; p2 = null; cancelAnimationFrame(scrollRaf);
+        if (mv < 10 && Date.now() - t1 < 350) { const b = cb.getBoundingClientRect(); exitPad(!(e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top && e.clientY <= b.bottom)); return; }
+        cur2.classList.add("wait"); armIdle(); };
+      pad.addEventListener("pointerup", up2); pad.addEventListener("pointercancel", up2); };
     const end = e => { if (pid !== e.pointerId) return; e.stopPropagation(); pid = null; clearTimeout(holdT); cancelAnimationFrame(scrollRaf); cb.classList.remove("hold");
       if (!hold) { if (Date.now() - t0 < 400 && N.onContinue) N.onContinue(); return; }
-      hold = false; const go = travel > 12 && e.type === "pointerup"; cur2.classList.add("press");
-      setTimeout(() => { cur2.classList.remove("press", "on"); const u = under(); if (hl) hl.classList.remove("cpad-hl");
-        if (go) { if (u.inFrame) u.e.contentWindow.postMessage({cabPtr: {x: cx, y: cy, tap: 1}}, "*"); else if (hl) hl.click(); else if (u.e) u.e.click(); if (navigator.vibrate) try { navigator.vibrate(9); } catch (_) {} }
-        hl = null; }, 110); };
+      hold = false; if (travel < 12) { cur2.classList.remove("on"); if (hl) { hl.classList.remove("cpad-hl"); hl = null; } return; }
+      sticky(); };
     cb.addEventListener("pointerup", end); cb.addEventListener("pointercancel", end);
     cb.addEventListener("click", e => e.stopPropagation());
   }

@@ -10,6 +10,7 @@
   const ORD = {"1st": "first", "2nd": "second", "3rd": "third", "4th": "fourth", "5th": "fifth", "6th": "sixth", "7th": "seventh", "8th": "eighth", "9th": "ninth", "10th": "tenth", "11th": "eleventh", "12th": "twelfth"};
   const SYN = {cpi: "consumer price index", wpi: "wholesale price index", gdp: "gross domestic product", gst: "goods services tax", rbi: "reserve bank", mpc: "monetary policy committee", fdi: "foreign direct investment", fpi: "foreign portfolio investment", msp: "minimum support price", npa: "non performing assets", sebi: "securities exchange board", iip: "index industrial production", cad: "current account deficit", wpa: "wildlife protection act", ngt: "national green tribunal", cag: "comptroller auditor general", dpsp: "directive principles", ghg: "greenhouse gas", ndc: "nationally determined contributions", upi: "unified payments interface", nbfc: "non banking financial", crr: "cash reserve ratio", slr: "statutory liquidity ratio", omo: "open market operations", sez: "special economic zone", ev: "electric vehicle"};
   const WEAK = new Set(["price", "index", "rate", "consum", "product", "scheme", "polic", "report", "servic", "support", "market", "bank", "fund", "tax", "trade", "growth", "health", "water", "land", "energ", "power", "food", "anim", "plant", "forest", "river", "ocean", "space", "mission", "law", "court", "right", "act", "govern", "nation", "world", "public", "system", "sector"]);
+  const AMBIG = new Set(["craft", "sampl", "support", "hit", "crew", "case", "rise", "round", "seven", "day"]); // words with a different everyday sense in PYQs
   const words = s => (String(s).toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").match(/[a-z0-9]+/g) || []);
   function prep(s) { // acronyms -> UPSC words (once), ordinals -> words, markup off
     s = String(s || "").replace(/\+\+|\*\*|__|↺\d{4}|\[[KS]\]/g, " ").replace(/\b(1st|2nd|3rd|[4-9]th|1[0-2]th)\b/gi, m => ORD[m.toLowerCase()]);
@@ -37,8 +38,15 @@
   });
 
   /* current-affairs card -> PYQs. head = headline + tag subject; body = facts + traps. */
+  let ID2I = null;
   P.link = function (c, nDirect, nRel) {
     nDirect = nDirect || 4; nRel = nRel || 12;
+    if (c.links && /FQ-/.test(c.links)) { // checked by the night writer + verifier (Cards column "links")
+      if (!ID2I) { ID2I = {}; P.D.forEach((d, i) => ID2I[d.id] = i); }
+      const veto = vetoOf(c.id), pick = k => ((String(c.links).match(new RegExp(k + ":([^|]*)")) || [0, ""])[1].match(/FQ-\d{4}-\d{3}/g) || []).filter(id => ID2I[id] != null && veto.indexOf(id) < 0).map(id => ID2I[id]);
+      const d = pick("D"), r = pick("R"), byYear = {}; d.concat(r).forEach(i => { if (byYear[P.D[i].y] == null) byYear[P.D[i].y] = i; });
+      return {direct: d, related: r, byYear: byYear, checked: true};
+    }
     const head = String(c.headline || "") + " " + String(c.tag || "").replace(/^[^·]*·\s*/, "");
     const body = String(c.facts || "") + " " + String(c.traps || "") + " " + String(c.depth_traps || "");
     // BM25 over question + options + answer facts. Query = headline/tag x3, the card's ++key terms++ x2, all card text x1; rare headline words count double
@@ -53,7 +61,13 @@
     const top0 = res.length ? res[0].s : 0;
     res.forEach(x => x.must = x.s >= .55 * top0);
     if (top0 < 45) res = []; // nothing in UPSC's papers really matches this card
-    const veto = vetoOf(c.id), ok = i => veto.indexOf(P.D[i].id) < 0;
+    const phr = (body.match(/\+\+([^+]+)\+\+/g) || []).map(x => x.replace(/\+/g, "").toLowerCase().trim()).filter(x => x.length >= 4 && !/^\d/.test(x));
+    const rareH = [...h.keys()].filter(t => bdf[t] && bdf[t] <= 3);
+    const bw = [...counts(body).entries()].filter(([t, n]) => n >= 2 && bdf[t] && bdf[t] <= 3 && !AMBIG.has(t)).map(e => e[0]);
+    const kw = [...keyT.keys()].filter(t => bdf[t] && bdf[t] <= 8 && !WEAK.has(t) && !AMBIG.has(t)), hw = [...h.keys()].filter(t => bdf[t] && bdf[t] <= 25 && !WEAK.has(t) && !AMBIG.has(t) && (q.get(t) || 0) >= 6);
+    const sure = i => { const d = P.D[i], txt = (d.q + " " + d.o.join(" ") + " " + d.f.join(" ")).toLowerCase(), m = docs[i][2];
+      return phr.some(p => txt.includes(p)) || rareH.some(t => m.has(t) && !AMBIG.has(t)) || kw.some(t => m.has(t)) || hw.some(t => m.has(t)) || bw.some(t => m.has(t)); };
+    const veto = vetoOf(c.id), ok = i => veto.indexOf(P.D[i].id) < 0 && sure(i);
     const dres = res.filter(x => ok(x.i) && x.s >= .55 * top0).slice(0, nDirect), direct = dres.map(x => x.i);
     // RELATED = other PYQs in the micro-topics of the strong closest PYQs (teacher-level grouping), plus word matches on the card's MAIN word
     const T = {}, topS = dres.length ? dres[0].s : 0;
@@ -65,8 +79,9 @@
     dres.forEach((x, r) => { if (x.s >= 0.6 * topS && (!allow || allow.indexOf(P.D[x.i].s) >= 0)) (P.D[x.i].tt || []).forEach(t => T[t] = (T[t] || 0) + (nDirect - r)); });
     const cand = new Map();
     const bs = new Map(res.map(x => [x.i, x.s]));
-    P.D.forEach((d, i) => { if (direct.indexOf(i) >= 0 || !ok(i) || (bs.get(i) || 0) < .1 * top0) return; let s = 0; (d.tt || []).forEach(t => { if (T[t]) s += T[t]; }); if (s) cand.set(i, s * 10 + 10 * (bs.get(i) || 0) / (top0 || 1)); }); // same topic AND shares words with this card
-    res.forEach(x => { if (x.s >= .4 * top0 && direct.indexOf(x.i) < 0 && ok(x.i)) cand.set(x.i, (cand.get(x.i) || 0) + 8 + 10 * x.s / (top0 || 1)); });
+    const okV = i => veto.indexOf(P.D[i].id) < 0 && direct.length > 0;
+    P.D.forEach((d, i) => { if (direct.indexOf(i) >= 0 || !okV(i) || (bs.get(i) || 0) < .1 * top0) return; let s = 0; (d.tt || []).forEach(t => { if (T[t]) s += T[t]; }); if (s) cand.set(i, s * 10 + 10 * (bs.get(i) || 0) / (top0 || 1)); }); // same topic AND shares words with this card
+    res.forEach(x => { if (direct.length && x.s >= .4 * top0 && direct.indexOf(x.i) < 0 && ok(x.i)) cand.set(x.i, (cand.get(x.i) || 0) + 8 + 10 * x.s / (top0 || 1)); });
     const related = [...cand.entries()].sort((a, b) => b[1] - a[1] || P.D[b[0]].y - P.D[a[0]].y).slice(0, nRel).map(e => e[0]);
     // every ↺year on the card -> the best-matching question of that year (from the full ranked list)
     const byYear = {};
@@ -243,9 +258,9 @@
         if (best < 0 && L.byYear[y] != null) best = L.byYear[y];
         if (best >= 0) sp.dataset.xi = best; });
       const box = pane.querySelector(".pyqs[data-card]"); if (!box) return;
-      if (!L.direct.length) { box.innerHTML = ""; return; }
+      if (!L.direct.length) { box.innerHTML = '<div class="lab2">No PYQ closely matches this news yet</div>'; return; }
       const chip = (i, cls, n) => `<button class="pchip ${cls}" data-xd="${n}" data-q="${P.D[i].id}"><b>${P.D[i].y}</b>${esc(P.gist(i))}</button>`;
-      box.innerHTML = `<div class="lab2">CLOSEST PYQs · tap to attempt</div><div class="chips2">${L.direct.map((i, n) => chip(i, "d", n)).join("")}</div>` +
+      box.innerHTML = `<div class="lab2">CLOSEST PYQs${L.checked ? " · checked" : ""} · tap to attempt</div><div class="chips2">${L.direct.map((i, n) => chip(i, "d", n)).join("")}</div>` +
         (L.related.length ? `<div class="lab2">RELATED PYQs</div><div class="chips2">${L.related.map((i, n) => chip(i, "", L.direct.length + n)).join("")}</div>` : "") +
         `<div class="lab2"><button class="pchip" data-xall="${esc(c.id)}">Attempt all ${L.direct.length + L.related.length} in exam layout ›</button></div>`;
       box._link = L; box._card = c.id; box._cardObj = c;

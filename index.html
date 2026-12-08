@@ -711,7 +711,7 @@ function paneInner(c,ni){
    ${c.depth_traps?`<div class="sec">DEEPER TRAPS</div>${trapsHTML(c.depth_traps)}`:""}
    <div class="sec" style="color:var(--grey)">PYQ</div>${c.pyq?`<div class="pyq">${md(c.pyq)}</div>`:""}<div class="pyqs" data-card="${esc(c.id)}"></div>
    ${c.url?`<a class="srcbtn" href="${esc(c.url)}" target="_blank" rel="noopener">${I.link} Source: ${esc(c.source||"open")}</a>`:""}
-   ${c.qa?`<div class="qa">Check: ${esc(c.qa)}</div>`:""}`;
+   ${c.qa&&!/UNVERIFIED/.test(c.qa)?`<div class="qa">✓ Verified</div>`:""}`;
 }
 function posHTML(c,ni){
   const same=nav.ids.filter(id=>{ const x=cards.find(y=>y.id===id); return x&&x._s.name===c._s.name; }), k=same.indexOf(c.id)+1;

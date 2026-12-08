@@ -21,6 +21,9 @@
   const bigrams = s => { const q = seq(s), o = new Set(); for (let i = 1; i < q.length; i++) o.add(q[i - 1] + " " + q[i]); return o; };
 
   const P = window.PYQ = {D: [], ready: null};
+  const VK = "pyq.veto"; let VETO = {}; try { VETO = JSON.parse(localStorage.getItem(VK) || "{}"); } catch (_) {}
+  const vetoOf = id => VETO[id] || [];
+  P.veto = function (cardId, qid) { (VETO[cardId] = VETO[cardId] || []).push(qid); try { localStorage.setItem(VK, JSON.stringify(VETO)); } catch (_) {} revCache = null; };
   let docs = [], df = {}, N = 1;
   P.ready = fetch("data/pyq/all.json").then(r => r.json()).then(D => {
     P.D = D; N = D.length;
@@ -49,7 +52,20 @@
     res.sort((a, b) => b.s - a.s);
     const floor = res.length ? 0.3 * res[0].s : 0;
     res = res.filter(x => x.s >= floor || x.must);
-    const direct = res.slice(0, nDirect).map(x => x.i), related = res.slice(nDirect, nDirect + nRel).map(x => x.i);
+    const veto = vetoOf(c.id), ok = i => veto.indexOf(P.D[i].id) < 0;
+    const dres = res.filter(x => ok(x.i)).slice(0, nDirect), direct = dres.map(x => x.i);
+    // RELATED = other PYQs in the micro-topics of the strong closest PYQs (teacher-level grouping), plus word matches on the card's MAIN word
+    const T = {}, topS = dres.length ? dres[0].s : 0;
+    const ALLY = {"Environment": ["Environment", "Geography", "Agriculture", "Science & Tech"], "Geography": ["Geography", "Environment", "Agriculture"], "Agriculture": ["Agriculture", "Economy", "Geography", "Environment"],
+      "Economy": ["Economy", "Agriculture"], "Polity": ["Polity", "Society & Security"], "History & Culture": ["History & Culture"], "Science & Tech": ["Science & Tech", "Environment", "Society & Security"],
+      "International Relations": ["International Relations", "Economy", "Society & Security"], "Society & Security": ["Society & Security", "Polity", "Science & Tech", "International Relations"]};
+    const cs0 = String(c.subject || ""), csub = /Environment/.test(cs0) ? "Environment" : /Polity/.test(cs0) ? "Polity" : /Society|Security/.test(cs0) ? "Society & Security" : cs0;
+    const allow = ALLY[csub]; // a topic counts only if its question sits in the card's subject family (Diving Support Craft must not pull Swadeshi crafts)
+    dres.forEach((x, r) => { if (x.s >= 0.5 * topS && (!allow || allow.indexOf(P.D[x.i].s) >= 0)) (P.D[x.i].tt || []).forEach(t => T[t] = (T[t] || 0) + (nDirect - r)); });
+    const cand = new Map();
+    P.D.forEach((d, i) => { if (direct.indexOf(i) >= 0 || !ok(i)) return; let s = 0; (d.tt || []).forEach(t => { if (T[t]) s += T[t]; }); if (s) cand.set(i, s * 10); });
+    res.forEach(x => { if (x.must && direct.indexOf(x.i) < 0 && ok(x.i)) cand.set(x.i, (cand.get(x.i) || 0) + 8 + x.s / (topS || 1)); });
+    const related = [...cand.entries()].sort((a, b) => b[1] - a[1] || P.D[b[0]].y - P.D[a[0]].y).slice(0, nRel).map(e => e[0]);
     // every ↺year on the card -> the best-matching question of that year (from the full ranked list)
     const byYear = {};
     (body.match(/↺((?:19|20)\d\d)/g) || []).forEach(t => { const y = +t.slice(1); if (byYear[y] != null) return; const hit = res.find(x => P.D[x.i].y === y); if (hit) byYear[y] = hit.i; });
@@ -121,7 +137,8 @@
   .xans h4{margin:10px 0 4px;font-size:11.5px;letter-spacing:.08em;color:var(--green);text-transform:uppercase}.xans h4.w{color:var(--red)}.xans ul{margin:0;padding-left:18px}.xans li{margin:3px 0}
   .xshow{margin-top:10px;color:var(--t2,#A39C90);font-size:13.5px;background:none;border:0}
   .pyqs{margin:6px 0 4px}.pyqs .lab2{font-size:12px;color:var(--t3,#6E685F);margin:8px 0 4px;letter-spacing:.04em}.pyqs .chips2{display:flex;flex-wrap:wrap;gap:6px}
-  .pchip{border:.5px solid var(--line,#2C2A26);background:var(--card,#1B1A18);color:var(--t2,#A39C90);border-radius:14px;padding:5px 10px;font-size:13px;text-align:left}.pchip b{color:var(--t1);font-weight:700;margin-right:5px}.pchip.d{border-color:var(--amber,#E8A33D);color:var(--t1,#F2EDE4)}
+  .pchip{border:.5px solid var(--line,#2C2A26);background:var(--card,#1B1A18);color:var(--t2,#A39C90);border-radius:14px;padding:5px 10px;font-size:13px;text-align:left}.pchip b{color:var(--t1);font-weight:700;margin-right:5px}  .pchip.veto{border-color:var(--red);color:var(--red)}.pchip{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  .pchip.d{border-color:var(--amber,#E8A33D);color:var(--t1,#F2EDE4)}
   .rv[data-xi]{cursor:pointer;text-decoration:underline dotted}`;
   const st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
   let sheet = null;
@@ -213,22 +230,38 @@
   };
   let onpopstate_ = null; addEventListener("popstate", () => { if (P._deckOpen && onpopstate_) onpopstate_(); else if (P._sheetOpen && sheet) { P._popAt = Date.now(); P._sheetOpen = 0; sheet.classList.remove("open"); } });
   /* fill a current-affairs card pane: ↺year badges become tappable, and a "PYQs on this" strip is added */
+  P.redecorate = function (box) { if (box._cardObj) P.decorate(box.closest('.pane') || document, box._cardObj); };
   P.decorate = function (pane, c) {
     P.ready.then(() => {
       const L = P.link(c);
-      pane.querySelectorAll(".rv").forEach(s => { const y = +(s.textContent.match(/\d{4}/) || [0])[0]; if (L.byYear[y] != null) s.dataset.xi = L.byYear[y]; });
+      // every "PYQ <year>" badge -> the question of that year that best matches the bullet it ends (its own sentence decides)
+      pane.querySelectorAll(".rv").forEach(sp => { const y = +(sp.textContent.match(/\d{4}/) || [0])[0]; const li = sp.closest("li") || sp.parentNode;
+        const q = counts((li ? li.textContent : "") + " " + (c.headline || "")); let best = -1, bs = 0;
+        P.D.forEach((d, i) => { if (d.y !== y) return; let sc = 0; q.forEach((tf, t) => { if (docs[i][0].has(t) && df[t] <= 120) sc += Math.log(N / df[t]); }); if (sc > bs) { bs = sc; best = i; } });
+        if (best < 0 && L.byYear[y] != null) best = L.byYear[y];
+        if (best >= 0) sp.dataset.xi = best; });
       const box = pane.querySelector(".pyqs[data-card]"); if (!box) return;
       if (!L.direct.length) { box.innerHTML = ""; return; }
-      const chip = (i, cls, n) => `<button class="pchip ${cls}" data-xd="${n}"><b>${P.D[i].y}</b>${esc(P.gist(i))}</button>`;
+      const chip = (i, cls, n) => `<button class="pchip ${cls}" data-xd="${n}" data-q="${P.D[i].id}"><b>${P.D[i].y}</b>${esc(P.gist(i))}</button>`;
       box.innerHTML = `<div class="lab2">CLOSEST PYQs · tap to attempt</div><div class="chips2">${L.direct.map((i, n) => chip(i, "d", n)).join("")}</div>` +
         (L.related.length ? `<div class="lab2">RELATED PYQs</div><div class="chips2">${L.related.map((i, n) => chip(i, "", L.direct.length + n)).join("")}</div>` : "") +
         `<div class="lab2"><button class="pchip" data-xall="${esc(c.id)}">Attempt all ${L.direct.length + L.related.length} in exam layout ›</button></div>`;
-      box._link = L;
+      box._link = L; box._card = c.id; box._cardObj = c;
     });
   };
+  /* long-press a PYQ chip (0.55 s) -> "Not related" -> it disappears from this card on this phone; kept in localStorage "pyq.veto" for tuning */
+  let lpT = null, lpFired = 0;
+  document.addEventListener("touchstart", e => { const ch = e.target.closest(".pyqs .pchip[data-q]"); if (!ch) return;
+    lpT = setTimeout(() => { lpFired = Date.now(); if (navigator.vibrate) navigator.vibrate(12);
+      const old = ch.innerHTML; ch.classList.add("veto"); ch.innerHTML = "Not related ✕"; ch.dataset.vq = "1";
+      setTimeout(() => { if (ch.dataset.vq) { delete ch.dataset.vq; ch.classList.remove("veto"); ch.innerHTML = old; } }, 3500); }, 550); }, {passive: true});
+  ["touchend", "touchmove", "touchcancel"].forEach(ev => document.addEventListener(ev, () => clearTimeout(lpT), {passive: true}));
   document.addEventListener("click", e => {
     const t = e.target.closest("[data-xi],[data-xall],[data-xd]"); if (!t || (sheet && sheet.contains(t)) || (dk && dk.contains(t))) return;
     e.stopPropagation(); e.preventDefault();
+    if (Date.now() - lpFired < 600 && !t.dataset.vq) return; // the release of the long-press itself
+    if (t.dataset.vq) { const box = t.closest(".pyqs"); P.veto(box._card, t.dataset.q); t.style.transition = "opacity .25s, transform .25s"; t.style.opacity = 0; t.style.transform = "scale(.9)";
+      setTimeout(() => { const pane = box.closest(".pane") || document; const cc = {id: box._card}; box.innerHTML = ""; (window.cards || []).length; P.redecorate && P.redecorate(box); }, 260); return; }
     P.ready.then(() => {
       if (t.dataset.xd !== undefined) { P.deck(t.closest(".pyqs")._link, +t.dataset.xd); return; }
       if (t.dataset.xall) { const L = t.closest(".pyqs")._link; P.open(L.direct.concat(L.related), "PYQs on this card"); }

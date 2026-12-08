@@ -17,6 +17,13 @@
   nav.tabs .row button{flex:1;min-width:0!important;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:none;border:0;padding:0;
     color:var(--inkfg);font:600 11px/1 var(--sans);letter-spacing:.02em;-webkit-tap-highlight-color:transparent}
   nav.tabs .row button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;will-change:transform}
+  nav.tabs .cslot{flex:0 0 64px;display:grid;place-items:center}
+  nav.tabs .cb{width:48px;height:48px;border-radius:16px;border:0;background:var(--amber);color:#1b1407;display:grid;place-items:center;box-shadow:0 4px 14px rgba(232,163,61,.35);transition:transform .25s cubic-bezier(.34,1.56,.64,1),border-radius .3s}
+  nav.tabs .cb svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+  nav.tabs .cb.hold{transform:scale(1.12);border-radius:24px}
+  .cpad{position:fixed;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;z-index:99;pointer-events:none;border:2.5px solid var(--amber);background:rgba(232,163,61,.18);box-shadow:0 0 0 6px rgba(232,163,61,.12);opacity:0;transition:opacity .15s,width .12s,height .12s,margin .12s;will-change:transform}
+  .cpad.on{opacity:1}.cpad.press{width:22px;height:22px;margin:-11px 0 0 -11px;background:rgba(232,163,61,.45)}
+  .cpad-hl{outline:2px solid var(--amber)!important;outline-offset:2px;border-radius:8px}
   nav.tabs.mini{transform:translateY(14px) scale(.9)}
   :root{--ink:#1f1d19;--inkfg:#bdb5a6;--dropbg:rgba(232,163,61,.16)}
   [data-theme="light"]{--ink:#24211c;--inkfg:#c2baab;--dropbg:rgba(232,163,61,.2)}`;
@@ -28,8 +35,10 @@
   const amber = [232, 163, 61], mix = (a, b, k) => Math.round(a + (b - a) * k);
   function build(nav, list) {
     el = nav; items = list;
-    nav.innerHTML = `<div class="drop"><i><b></b></i></div><div class="row">${list.map(([k, l, ic]) => `<button data-tab="${k}" aria-label="${l}">${ic}<span>${l}</span></button>`).join("")}</div>`;
-    drop = nav.querySelector(".drop"); bar = drop.querySelector("b"); btns = [...nav.querySelectorAll(".row button")]; bind();
+    const half = Math.ceil(list.length / 2), tb = ([k, l, ic]) => `<button data-tab="${k}" aria-label="${l}">${ic}<span>${l}</span></button>`;
+    nav.innerHTML = `<div class="drop"><i><b></b></i></div><div class="row">${list.slice(0, half).map(tb).join("")}<div class="cslot"><button class="cb" aria-label="Continue (hold for one-hand pointer)"><svg viewBox="0 0 24 24"><path d="M9 6l7 6-7 6" /></svg></button></div>${list.slice(half).map(tb).join("")}</div>`;
+    bindCentre(nav.querySelector(".cb"));
+    drop = nav.querySelector(".drop"); bar = drop.querySelector("b"); btns = [...nav.querySelectorAll(".row button[data-tab]")]; bind();
   }
   const slot = i => { const r = el.getBoundingClientRect(), q = btns[i].getBoundingClientRect(), pad = 6; return [q.left - r.left + pad, q.right - r.left - pad]; };
   function paint() {
@@ -83,6 +92,44 @@
     el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
     el.addEventListener("click", e => { if (e.isTrusted && Date.now() - swallow < 300) { e.stopPropagation(); e.preventDefault(); } }, true);
   }
+
+  /* ---------- centre button: tap = Continue; hold = one-hand pointer (trackpad) ----------
+     Hold 0.25 s → a ring appears mid-screen. Move the thumb anywhere: the ring moves (faster thumb = farther, like a trackpad).
+     Ring near the top/bottom edge scrolls whatever is under it. Lift to tap what is under the ring. Lift without moving = cancel. */
+  N.onContinue = null;
+  let cur2 = null, hl = null;
+  function bindCentre(cb) {
+    let t0 = 0, hold = false, holdT = 0, sx = 0, sy = 0, lx = 0, ly = 0, cx = 0, cy = 0, travel = 0, scrollRaf = 0, pid = null;
+    if (!cur2) { cur2 = document.createElement("div"); cur2.className = "cpad"; document.body.appendChild(cur2); }
+    const place = () => { cur2.style.transform = `translate3d(${cx}px,${cy}px,0)`; };
+    const under = () => { const f = document.getElementById("pyqf"); const e = document.elementFromPoint(cx, cy); return {e, inFrame: f && e === f}; };
+    const mark = () => { const u = under(); if (u.inFrame) { u.e.contentWindow.postMessage({cabPtr: {x: cx, y: cy, hover: 1}}, "*"); if (hl) { hl.classList.remove("cpad-hl"); hl = null; } return; }
+      const c = u.e && u.e.closest("button,a,[data-open],[data-tab],[data-xd],[data-xi],[data-q],[data-t],[data-s],.row,.chip,.topic,.subj,.opt,.xopt,label,input,summary");
+      if (c !== hl) { if (hl) hl.classList.remove("cpad-hl"); hl = c; if (hl) { hl.classList.add("cpad-hl"); if (navigator.vibrate) try { navigator.vibrate(3); } catch (_) {} } } };
+    const scroller = el2 => { for (let n = el2; n && n !== document.body; n = n.parentElement) { const s = getComputedStyle(n); if (/(auto|scroll)/.test(s.overflowY) && n.scrollHeight > n.clientHeight + 2) return n; } return null; };
+    const edgeScroll = () => { const H = innerHeight, zone = 90, top = cy < zone ? -(zone - cy) : 0, bot = cy > H - 150 ? (cy - (H - 150)) : 0, d = (top + bot) * .35;
+      if (d) { const u = under(); if (u.inFrame) u.e.contentWindow.postMessage({cabPtr: {x: cx, y: cy, dy: d}}, "*"); else { const sc = u.e && scroller(u.e); sc ? sc.scrollBy(0, d) : scrollBy(0, d); } mark(); }
+      scrollRaf = requestAnimationFrame(edgeScroll); };
+    const start = () => { hold = true; cb.classList.add("hold"); cx = innerWidth / 2; cy = innerHeight * .45; place(); cur2.classList.add("on"); mark(); if (navigator.vibrate) try { navigator.vibrate(12); } catch (_) {} scrollRaf = requestAnimationFrame(edgeScroll); };
+    cb.addEventListener("pointerdown", e => { e.stopPropagation(); pid = e.pointerId; try { cb.setPointerCapture(pid); } catch (_) {} t0 = Date.now(); hold = false; travel = 0; sx = lx = e.clientX; sy = ly = e.clientY; holdT = setTimeout(start, 250); });
+    cb.addEventListener("pointermove", e => { if (pid !== e.pointerId) return; e.stopPropagation(); const dx = e.clientX - lx, dy = e.clientY - ly; lx = e.clientX; ly = e.clientY;
+      if (!hold) { if (Math.hypot(e.clientX - sx, e.clientY - sy) > 8) { clearTimeout(holdT); start(); } else return; }
+      const sp = Math.hypot(dx, dy), gain = 1.8 + Math.min(2.2, sp * .12); // trackpad acceleration
+      cx = Math.max(6, Math.min(innerWidth - 6, cx + dx * gain)); cy = Math.max(6, Math.min(innerHeight - 6, cy + dy * gain)); travel += sp; place(); mark(); });
+    const end = e => { if (pid !== e.pointerId) return; e.stopPropagation(); pid = null; clearTimeout(holdT); cancelAnimationFrame(scrollRaf); cb.classList.remove("hold");
+      if (!hold) { if (Date.now() - t0 < 400 && N.onContinue) N.onContinue(); return; }
+      hold = false; const go = travel > 12 && e.type === "pointerup"; cur2.classList.add("press");
+      setTimeout(() => { cur2.classList.remove("press", "on"); const u = under(); if (hl) hl.classList.remove("cpad-hl");
+        if (go) { if (u.inFrame) u.e.contentWindow.postMessage({cabPtr: {x: cx, y: cy, tap: 1}}, "*"); else if (hl) hl.click(); else if (u.e) u.e.click(); if (navigator.vibrate) try { navigator.vibrate(9); } catch (_) {} }
+        hl = null; }, 110); };
+    cb.addEventListener("pointerup", end); cb.addEventListener("pointercancel", end);
+    cb.addEventListener("click", e => e.stopPropagation());
+  }
+  /* inside the PYQ frame: hover / tap / scroll requests from the parent's pointer */
+  if (window.parent !== window) addEventListener("message", e => { const p = e.data && e.data.cabPtr; if (!p) return;
+    const f = window.frameElement, r = f ? f.getBoundingClientRect() : {left: 0, top: 0}, x = p.x - r.left, y = p.y - r.top, el2 = document.elementFromPoint(x, y);
+    if (p.dy) { scrollBy(0, p.dy); return; }
+    if (p.tap && el2) { const c = el2.closest("button,a,[data-t],[data-s],.opt,.chip,.topic,.subj") || el2; c.click(); } });
   addEventListener("resize", () => { if (el && cur >= 0) moveTo(cur, true); });
   let ly = scrollY, acc = 0;
   addEventListener("scroll", () => { if (!el) return; const y = scrollY, dy = y - ly; ly = y; acc = (Math.sign(dy) === Math.sign(acc) ? acc : 0) + dy;

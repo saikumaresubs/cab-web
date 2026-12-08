@@ -710,6 +710,9 @@ function switchTab(k,fromPop){ if(k===tab) return; const dir=TAB_ORDER.indexOf(k
   if(k==="pyq"){ const f=ensurePyq(); tab="pyq"; f.style.display="block"; app.style.display="none"; enterAnim(f,dir); if(!fromPop) try{ history.pushState({pyqtab:1},""); }catch(e){} render(); return; }
   if(tab==="pyq"&&pyqFrame){ pyqFrame.style.display="none"; app.style.display=""; }
   tab=k; window.scrollTo(0,0); render(); enterAnim(app,dir); }
+NAV.onContinue=()=>{ if(tab==="pyq"&&pyqFrame){ pyqFrame.contentWindow.postMessage({cabContinue:1},"*"); return; }
+  const {list}=todayList(); const nx=list.find(c=>!revised.has(c.id))||dueList()[0];
+  if(nx){ if(tab!=="today") switchTab("today"); setTimeout(()=>openCard(nx.id),tab==="today"?0:120); } else toast("All caught up for today ✓"); };
 window.addEventListener("message",e=>{ const m=e.data||{}; if(m.cabCard){ switchTab("today"); setTimeout(()=>openCard(m.cabCard),60); } });
 
 /* ---------- detail sheet ---------- */

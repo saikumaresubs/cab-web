@@ -205,6 +205,11 @@ const TI={today:'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="1
 const TABS=[["today","Today",TI.today],["bank","Bank",TI.bank],["saved","Saved",TI.saved],["pyq","PYQ",TI.pyq]];
 function navPaint(){if(EMBED)return;const n=$("#tabs");n.style.display=DECK?"none":"";NAV.render(n,TABS,"pyq");NAV.progress({pyq:[NAV.pyqWeek(),70]})}
 document.addEventListener("click",e=>{const b=e.target.closest("#tabs [data-tab]");if(!b)return;e.stopPropagation();const k=b.dataset.tab;if(k==="pyq"){DECK=null;view.s=null;view.t=null;view.hot=0;$("#q").value="";render();scrollTo(0,0);return}NAV.go(k,()=>{location.href="./?tab="+k})},true);
+addEventListener("message",e=>{ if(!(e.data&&e.data.cabContinue)) return;
+  if(DECK){ if(DECK.k<DECK.ids.length-1) go(1); return; }
+  let ids=[]; const H=NEWS?hotList():[]; H.forEach(x=>{ ids=ids.concat(topicIds(x.s,x.t).filter(i=>!DONE[D[i].id])); });
+  if(!ids.length) ids=D.map((_,i)=>i).filter(i=>!DONE[D[i].id]).slice(0,60);
+  if(ids.length) deck(ids,0,H.length?"Continue · hot topics first":"Continue · not yet done","hot"); });
 let DECK=null; // {ids,k,title,back:"topic"|"search"|"hot"}
 function deck(ids,k,title,back){push();DECK={ids,k:k||0,title,back};render();scrollTo(0,0)}
 function hotList(){const h={},n={};D.forEach((d,i)=>{const c=newsFor(i).filter(recent).length;n[d.s+"|"+d.t]=(n[d.s+"|"+d.t]||0)+1;if(c)h[d.s+"|"+d.t]=(h[d.s+"|"+d.t]||0)+1});

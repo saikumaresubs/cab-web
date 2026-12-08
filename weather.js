@@ -85,7 +85,7 @@
           g.addColorStop(0, `rgba(255,255,255,${s3.life})`); g.addColorStop(1, "rgba(255,255,255,0)"); ctx.strokeStyle = g; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(s3.x, s3.y); ctx.lineTo(x2, y2); ctx.stroke();
           s3.x += s3.vx * dt; s3.y += s3.vy * dt; s3.life -= dt * 1.1; if (s3.life <= 0) { shoot = null; nextShoot = performance.now() + 60000 + Math.random() * 60000; } } }
       const hd = document.querySelector("#app header.top"), h1 = hd && hd.querySelector("h1"), hb = hd && hd.querySelector(".hbtns");
-      let mx = W * .6, my = H * .1; if (h1 && hb) { const a1 = h1.getBoundingClientRect(), b1 = hb.getBoundingClientRect(); mx = (a1.right + b1.left) / 2; my = a1.top + a1.height * .55; }
+      let mx = W * .6, my = H * .1; if (h1 && hb) { const a1 = h1.getBoundingClientRect(), b1 = hb.getBoundingClientRect(); mx = (a1.right + b1.left) / 2; my = a1.top + (window.scrollY || 0) + a1.height * .55; }
       const mr = 20, ph = moonPhase(), lit = .5 - .5 * Math.cos(ph * 2 * Math.PI);
       const mg = ctx.createRadialGradient(mx, my, mr, mx, my, mr * 2.4); mg.addColorStop(0, `rgba(255,250,235,${.1 * lit + .02})`); mg.addColorStop(1, "rgba(255,248,225,0)"); ctx.fillStyle = mg; ctx.fillRect(mx - mr * 2.4, my - mr * 2.4, mr * 4.8, mr * 4.8);
       ctx.save(); ctx.beginPath(); ctx.arc(mx, my, mr, 0, 7); ctx.clip();

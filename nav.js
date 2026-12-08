@@ -17,7 +17,7 @@
   nav.tabs .row button{flex:1;min-width:0!important;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:none;border:0;padding:0;
     color:var(--inkfg);font:600 11px/1 var(--sans);letter-spacing:.02em;-webkit-tap-highlight-color:transparent}
   nav.tabs .row button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;will-change:transform}
-  nav.tabs .cslot{flex:0 0 64px;display:grid;place-items:center}
+  nav.tabs .cslot{flex:0 0 62px;padding-right:6px;display:grid;place-items:center}
   nav.tabs .cb{width:48px;height:48px;border-radius:16px;border:0;background:var(--amber);color:#1b1407;display:grid;place-items:center;box-shadow:0 4px 14px rgba(232,163,61,.35);transition:transform .25s cubic-bezier(.34,1.56,.64,1),border-radius .3s}
   nav.tabs .cb svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
   nav.tabs .cb.hold{transform:scale(1.12);border-radius:24px}
@@ -36,7 +36,7 @@
   function build(nav, list) {
     el = nav; items = list;
     const half = Math.ceil(list.length / 2), tb = ([k, l, ic]) => `<button data-tab="${k}" aria-label="${l}">${ic}<span>${l}</span></button>`;
-    nav.innerHTML = `<div class="drop"><i><b></b></i></div><div class="row">${list.slice(0, half).map(tb).join("")}<div class="cslot"><button class="cb" aria-label="Continue (hold for one-hand pointer)"><svg viewBox="0 0 24 24"><path d="M9 6l7 6-7 6" /></svg></button></div>${list.slice(half).map(tb).join("")}</div>`;
+    nav.innerHTML = `<div class="drop"><i><b></b></i></div><div class="row">${list.map(tb).join("")}<div class="cslot"><button class="cb" aria-label="Continue (hold for one-hand pointer)"><svg viewBox="0 0 24 24"><path d="M9 6l7 6-7 6" /></svg></button></div></div>`;
     bindCentre(nav.querySelector(".cb"));
     drop = nav.querySelector(".drop"); bar = drop.querySelector("b"); btns = [...nav.querySelectorAll(".row button[data-tab]")]; bind();
   }

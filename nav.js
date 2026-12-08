@@ -99,10 +99,11 @@
   N.onContinue = null;
   let cur2 = null, hl = null;
   function bindCentre(cb) {
+    let pad = null;
     let t0 = 0, hold = false, holdT = 0, sx = 0, sy = 0, lx = 0, ly = 0, cx = 0, cy = 0, travel = 0, scrollRaf = 0, pid = null;
     if (!cur2) { cur2 = document.createElement("div"); cur2.className = "cpad"; document.body.appendChild(cur2); }
     const place = () => { cur2.style.transform = `translate3d(${cx}px,${cy}px,0)`; };
-    const under = () => { const f = document.getElementById("pyqf"); const e = document.elementFromPoint(cx, cy); return {e, inFrame: f && e === f}; };
+    const under = () => { const f = document.getElementById("pyqf"); if (pad) pad.style.pointerEvents = "none"; const e = document.elementFromPoint(cx, cy); if (pad) pad.style.pointerEvents = ""; return {e, inFrame: f && e === f}; }; // look THROUGH the trackpad layer
     const mark = () => { const u = under(); if (u.inFrame) { u.e.contentWindow.postMessage({cabPtr: {x: cx, y: cy, hover: 1}}, "*"); if (hl) { hl.classList.remove("cpad-hl"); hl = null; } return; }
       const c = u.e && u.e.closest("button,a,[data-open],[data-tab],[data-xd],[data-xi],[data-q],[data-t],[data-s],.row,.chip,.topic,.subj,.opt,.xopt,label,input,summary");
       if (c !== hl) { if (hl) hl.classList.remove("cpad-hl"); hl = c; if (hl) { hl.classList.add("cpad-hl"); if (navigator.vibrate) try { navigator.vibrate(3); } catch (_) {} } } };
@@ -121,10 +122,11 @@
         if (navigator.vibrate) try { navigator.vibrate(9); } catch (_) {} hl = null; }, 110); };
     /* after the first lift the pointer stays: the WHOLE screen becomes the trackpad.
        Drag anywhere to keep moving the ring · quick tap anywhere = tap under the ring · idle 4 s or tap the centre button = cancel */
-    let pad = null, idle = 0;
-    const exitPad = (tap) => { clearTimeout(idle); cancelAnimationFrame(scrollRaf); if (pad) { pad.remove(); pad = null; } if (tap) fire(); else { cur2.classList.remove("on", "wait"); if (hl) { hl.classList.remove("cpad-hl"); hl = null; } } };
+    let idle = 0;
+    const exitPad = (tap) => { clearTimeout(idle); cancelAnimationFrame(scrollRaf); if (pad) { const p = pad; pad = null; p.style.pointerEvents = "auto"; setTimeout(() => p.remove(), 450); } if (tap) fire(); else { cur2.classList.remove("on", "wait"); if (hl) { hl.classList.remove("cpad-hl"); hl = null; } } };
     const armIdle = () => { clearTimeout(idle); idle = setTimeout(() => exitPad(false), 4000); };
     const sticky = () => { pad = document.createElement("div"); pad.style.cssText = "position:fixed;inset:0;z-index:98;touch-action:none;background:transparent"; document.body.appendChild(pad);
+      pad.addEventListener("click", e => { e.stopPropagation(); e.preventDefault(); }, true);
       cur2.classList.add("wait"); armIdle();
       let p2 = null, t1 = 0, mv = 0, qx = 0, qy = 0;
       pad.addEventListener("pointerdown", e => { p2 = e.pointerId; try { pad.setPointerCapture(p2); } catch (_) {} t1 = Date.now(); mv = 0; qx = e.clientX; qy = e.clientY; clearTimeout(idle); cur2.classList.remove("wait"); scrollRaf = requestAnimationFrame(edgeScroll); });

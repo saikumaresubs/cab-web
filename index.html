@@ -993,7 +993,7 @@ function openCardInPlace(id){ const push=history.pushState; history.pushState=()
 document.getElementById("scrim").onclick=()=>history.back();
 document.getElementById("popscrim").onclick=closePop;
 window.addEventListener("scroll",()=>{ if(popKind) closePop(); },{passive:true});
-window.addEventListener("popstate",()=>{ const lb=document.getElementById("lb"); if(lb.classList.contains("open")){ lb.classList.remove("open"); return; } edge(1,0,null,true); if (document.getElementById("study").classList.contains("open")){ document.getElementById("study").classList.remove("open"); render(); } else closeSheet(); });
+window.addEventListener("popstate",()=>{ if(window.PYQ&&PYQ._skipPop){ PYQ._skipPop=0; return; } const lb=document.getElementById("lb"); if(lb.classList.contains("open")){ lb.classList.remove("open"); return; } edge(1,0,null,true); if (document.getElementById("study").classList.contains("open")){ document.getElementById("study").classList.remove("open"); render(); } else closeSheet(); });
 // swipe down to close sheet
 (()=>{ const sh=document.getElementById("sheet"); let y0=null,x0=0; sh.addEventListener("touchstart",e=>{ y0 = sh.scrollTop<=0 ? e.touches[0].clientY : null; x0=e.touches[0].clientX; },{passive:true}); sh.addEventListener("touchend",e=>{ const t=e.changedTouches[0]; if(y0!==null && t.clientY-y0>90 && Math.abs(t.clientX-x0)<(t.clientY-y0)*.6) history.back(); y0=null; }); })();
 document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible" && cachedAt && Date.now()-new Date(cachedAt).getTime()>30*60*1000) load(); });

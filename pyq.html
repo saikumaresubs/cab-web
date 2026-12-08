@@ -59,10 +59,15 @@ mark{background:var(--amberbg);color:var(--amber);border-radius:3px;padding:0 1p
 .more{display:block;margin:6px auto 20px;color:var(--amber);border:.5px solid var(--line);border-radius:10px;padding:10px 18px}
 .news{margin-top:10px;font-size:13px;color:var(--t3)}.news a{display:block;color:var(--amber);text-decoration:none;margin-top:3px}.news small{color:var(--t3)}
 .dk{display:flex;align-items:baseline;gap:10px;margin-bottom:8px}.dkt{font-family:var(--serif);font-size:16px;color:var(--t2);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dnav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-between;align-items:center;padding:10px 18px calc(10px + env(safe-area-inset-bottom));background:var(--bg);border-top:.5px solid var(--line);z-index:6}.dnav button{color:var(--amber);font-size:16px;padding:6px 10px}.dnav button[disabled]{color:var(--t3)}.dnav span{color:var(--t2);font-size:14px}
+.dnav{position:fixed;left:0;right:0;bottom:0;z-index:12;display:flex;justify-content:space-between;align-items:center;padding:10px 18px calc(10px + env(safe-area-inset-bottom));background:var(--bg);border-top:.5px solid var(--line);z-index:6}.dnav button{color:var(--amber);font-size:16px;padding:6px 10px}.dnav button[disabled]{color:var(--t3)}.dnav span{color:var(--t2);font-size:14px}
 .lnk{color:var(--amber);font-size:13px}.hotb{border-color:var(--amber)}
 nav.tabs svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .empty{color:var(--t2);text-align:center;padding:40px 10px}
+:root[data-theme="light"]{--bg:#F5F1E8;--card:#FFFFFF;--raised:#ECE6DA;--line:#E0D8C9;--t1:#1F1B15;--t2:#655E52;--t3:#9A9284;--amber:#B06A12;--green:#2E8559;--red:#C0413A;--amberbg:#F6E6CC;--greenbg:#DCEFE4}
+:root[data-theme="light"] .yr b{color:#2c5a9e}
+html.embed nav.tabs{display:none!important}
+html.embed .dnav{bottom:calc(76px + env(safe-area-inset-bottom));left:14px;right:14px;border:1px solid var(--line);border-radius:18px}
+html.embed main{padding-bottom:150px}
 </style></head><body>
 <header>
  <div class="top"><a href="./">‹ CAB</a><h1>PYQ Bank</h1><span class="cnt" id="cnt"></span></div>
@@ -71,10 +76,12 @@ nav.tabs svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round
 </header>
 <nav class="tabs" id="tabs"></nav>
 <main id="m"><p class="empty">Loading 1,400 questions…</p></main>
+<script>(function(){var t="dark";try{t=JSON.parse(localStorage.getItem("cab.theme"))||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark");}catch(e){}document.documentElement.dataset.theme=t;})();</script>
 <script src="pyq-core.js"></script>
 <script src="nav.js"></script>
 <script>
 "use strict";
+const EMBED=/embed=1/.test(location.search)&&window.parent!==window; if(EMBED)document.documentElement.classList.add("embed");
 const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 let D=[], view={s:null,t:null,f:"all"}, PAGE=25, shown=PAGE;
 const LS=k=>{try{return JSON.parse(localStorage.getItem(k)||"{}")}catch(e){return {}}}, SV=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
@@ -180,7 +187,7 @@ function card(i,Q){const d=D[i];
   <div class="ans"><div><b style="color:var(--green)">Answer: (${"abcd"[d.a]||"?"})</b> ${esc(d.o[d.a]||"")}</div>
    ${d.f.length?`<h4>Correct facts</h4><ul>${d.f.map(f=>"<li>"+hl(f,Q)+"</li>").join("")}</ul>`:""}
    ${d.w.length?`<h4 class="w">Wrong statements, corrected</h4><ul>${d.w.map(f=>"<li>"+hl(f,Q)+"</li>").join("")}</ul>`:""}</div>
-  ${(()=>{const n=newsFor(i);return n.length?`<div class="news">In news: ${n.slice(0,3).map(c=>`<a href="./?card=${encodeURIComponent(c.id)}">${esc(c.headline.replace(/\+\+|\*\*|__/g,""))} <small>${esc(c.date)}</small></a>`).join("")}</div>`:""})()}<div class="acts"><button data-rv="${i}">Show answer</button><button class="${DONE[d.id]?"on":""}" data-dn="${i}">${DONE[d.id]?"✓ Done":"Mark done"}</button></div></div>`}
+  ${(()=>{const n=newsFor(i);return n.length?`<div class="news">In news: ${n.slice(0,3).map(c=>`<a href="./?card=${encodeURIComponent(c.id)}" data-card="${esc(c.id)}">${esc(c.headline.replace(/\+\+|\*\*|__/g,""))} <small>${esc(c.date)}</small></a>`).join("")}</div>`:""})()}<div class="acts"><button data-rv="${i}">Show answer</button><button class="${DONE[d.id]?"on":""}" data-dn="${i}">${DONE[d.id]?"✓ Done":"Mark done"}</button></div></div>`}
 /* ---------- views ---------- */
 const SUBS=()=>[...new Set(D.map(d=>d.s))];
 function chips(){const f=[["all","All"],["bm","★ Saved"],["todo","Not done"]];
@@ -196,7 +203,7 @@ const back=()=>{if(STK.length)history.back();else{DECK=null;view.hot=0;view.s=nu
 /* shared living tab bar: PYQ selected; other tabs glide then return to the app */
 const TI={today:'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><rect x="7" y="13" width="4" height="4" rx=".5"/></svg>',bank:'<svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>',saved:'<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg>',pyq:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M9.5 9.2a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.4v.4"/><circle cx="12" cy="16.6" r=".6" fill="currentColor"/></svg>'};
 const TABS=[["today","Today",TI.today],["bank","Bank",TI.bank],["saved","Saved",TI.saved],["pyq","PYQ",TI.pyq]];
-function navPaint(){const n=$("#tabs");n.style.display=DECK?"none":"";NAV.render(n,TABS,"pyq");NAV.progress({pyq:[NAV.pyqWeek(),70]})}
+function navPaint(){if(EMBED)return;const n=$("#tabs");n.style.display=DECK?"none":"";NAV.render(n,TABS,"pyq");NAV.progress({pyq:[NAV.pyqWeek(),70]})}
 document.addEventListener("click",e=>{const b=e.target.closest("#tabs [data-tab]");if(!b)return;e.stopPropagation();const k=b.dataset.tab;if(k==="pyq"){DECK=null;view.s=null;view.t=null;view.hot=0;$("#q").value="";render();scrollTo(0,0);return}NAV.go(k,()=>{location.href="./?tab="+k})},true);
 let DECK=null; // {ids,k,title,back:"topic"|"search"|"hot"}
 function deck(ids,k,title,back){push();DECK={ids,k:k||0,title,back};render();scrollTo(0,0)}
@@ -227,7 +234,7 @@ function go(dir){if(!DECK)return;const k=DECK.k+dir;if(k<0||k>=DECK.ids.length)r
 let tx=null,ty=null;document.addEventListener("touchstart",e=>{if(!DECK)return;tx=e.touches[0].clientX;ty=e.touches[0].clientY},{passive:true});
 document.addEventListener("touchend",e=>{if(!DECK||tx==null)return;const dx=e.changedTouches[0].clientX-tx,dy=e.changedTouches[0].clientY-ty;tx=null;if(Math.abs(dx)>60&&Math.abs(dx)>1.5*Math.abs(dy))go(dx<0?1:-1)},{passive:true});
 document.addEventListener("keydown",e=>{if(DECK&&e.key==="ArrowRight")go(1);if(DECK&&e.key==="ArrowLeft")go(-1)});
-document.addEventListener("click",e=>{const t=e.target.closest("button");if(!t)return;const d=t.dataset;
+document.addEventListener("click",e=>{const a=e.target.closest("a[data-card]");if(a&&EMBED){e.preventDefault();parent.postMessage({cabCard:a.dataset.card},"*");return}const t=e.target.closest("button");if(!t)return;const d=t.dataset;
   if(d.dk){go(+d.dk);return}
   if(d.dback!==undefined){back();return}
   if(d.sdeck!==undefined){const m=$("#m");push();DECK={ids:m._ids,k:+d.sdeck,title:"Search: "+$("#q").value.trim(),back:"search",Q:m._Q};render();scrollTo(0,0);return}

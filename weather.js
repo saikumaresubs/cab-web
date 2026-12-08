@@ -45,7 +45,7 @@
     drops = rainy ? Array.from({length: Math.round(40 + 110 * heavy)}, () => ({x: Math.random() * W, y: Math.random() * H, l: 10 + Math.random() * 18, v: 380 + Math.random() * 260 + 300 * heavy})) : [];
     const nc = wx ? Math.round((wx.cloud || 0) / 18) : 0;
     clouds = Array.from({length: nc}, () => ({x: Math.random() * W * 1.4 - W * .2, y: Math.random() * H * .7, r: 120 + Math.random() * 180, v: 4 + Math.random() * 8}));
-    stars = Array.from({length: 55}, () => ({x: Math.random() * W, y: Math.random() * H * .6, r: Math.random() * 1.2 + .3, p: Math.random() * 6.3}));
+    stars = Array.from({length: 90}, () => ({x: Math.random() * W, y: Math.random() * H * .75, r: Math.random() * 1.5 + .5, p: Math.random() * 6.3}));
   }
   const light = () => document.documentElement.dataset.theme === "light";
   const moonPhase = () => { const d = (Date.now() / 864e5 - 10957.7) % 29.530588853; return (d < 0 ? d + 29.53 : d) / 29.53; }; // 0 new … .5 full
@@ -60,8 +60,8 @@
       ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
     }
     if (!day && c <= 2) { // stars + real moon phase
-      stars.forEach(s => { ctx.globalAlpha = .35 + .35 * Math.sin(T * .8 + s.p); ctx.fillStyle = Lt ? "#5a5040" : "#fff6e0"; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 7); ctx.fill(); });
-      ctx.globalAlpha = .9; const mx = W * .8, my = H * .12, mr = 22, ph = moonPhase();
+      stars.forEach(s => { ctx.globalAlpha = .55 + .45 * Math.sin(T * .8 + s.p); ctx.fillStyle = Lt ? "#5a5040" : "#fff6e0"; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 7); ctx.fill(); });
+      ctx.globalAlpha = .9; const mx = W * .74, my = H * .2, mr = 26, ph = moonPhase();
       ctx.fillStyle = Lt ? "#6e6450" : "#f5ecd6"; ctx.beginPath(); ctx.arc(mx, my, mr, 0, 7); ctx.fill();
       ctx.globalCompositeOperation = "destination-out"; const dx = ph <= .5 ? 4 * mr * ph : -4 * mr * (1 - ph); ctx.beginPath(); ctx.arc(mx + dx, my, mr, 0, 7); ctx.fill();
       ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
@@ -75,13 +75,13 @@
   }
   const quiet = () => document.hidden || off() || document.querySelector("#sheet.open,.xdk.open,#study.open,#lb.open") || (document.getElementById("pyqf") && document.getElementById("pyqf").style.display === "block");
   function loop(now) { raf = requestAnimationFrame(loop); if (now - (loop.p || 0) < 33) return; loop.p = now; // ~30 fps is enough for weather
-    const q = quiet(); cv.style.opacity = q ? 0 : (light() ? .09 : .08); if (q) return; draw(now); }
+    const q = quiet(); cv.style.opacity = q ? 0 : (light() ? .2 : .24); if (q) return; draw(now); }
   /* the weather line under each page title */
   function chip() { if (!wx) return; const sub = document.querySelector("#app header.top .sub"); if (!sub || sub.querySelector(".wxl")) return;
     const s = document.createElement("span"); s.className = "wxl"; s.textContent = ` · ${Math.round(wx.temp)}° ${DESC(wx.code).toLowerCase()}${off() ? " · bg off" : ""}`; s.style.cursor = "pointer"; sub.appendChild(s);
     let lp = 0; s.addEventListener("pointerdown", () => { lp = setTimeout(() => { lp = -1; put(OFF, !off()); if (navigator.vibrate) try { navigator.vibrate(10); } catch (_) {} s.remove(); chip(); }, 600); });
     s.addEventListener("pointerup", () => { if (lp === -1) return; clearTimeout(lp); const m = `${DESC(wx.code)} · ${Math.round(wx.temp)}°C · humidity ${wx.hum}% · wind ${Math.round(wx.wind)} km/h${wx.rain ? ` · rain ${wx.rain} mm` : ""}${wx.aqi != null ? ` · AQI ${wx.aqi}` : ""}`; (window.toast || alert)(m); }); }
-  async function start() { setup(); await load(); seed(); if (RM) { draw(performance.now()); cv.style.opacity = .08; } else raf = requestAnimationFrame(loop); chip();
+  async function start() { setup(); await load(); seed(); if (RM) { draw(performance.now()); cv.style.opacity = .22; } else raf = requestAnimationFrame(loop); chip();
     new MutationObserver(chip).observe(document.getElementById("app") || document.body, {childList: true, subtree: false});
     setInterval(async () => { await load(); seed(); chip(); }, 30 * 60e3); }
   if (document.readyState === "loading") addEventListener("DOMContentLoaded", start); else start();

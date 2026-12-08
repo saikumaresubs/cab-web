@@ -66,6 +66,8 @@ nav.tabs svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round
 :root[data-theme="light"]{--bg:#F5F1E8;--card:#FFFFFF;--raised:#ECE6DA;--line:#E0D8C9;--t1:#1F1B15;--t2:#655E52;--t3:#9A9284;--amber:#B06A12;--green:#2E8559;--red:#C0413A;--amberbg:#F6E6CC;--greenbg:#DCEFE4}
 :root[data-theme="light"] .yr b{color:#2c5a9e}
 html.embed nav.tabs{display:none!important}
+html.embed header{padding-top:calc(14px + var(--sat,28px))}
+html.embed .top a{display:none}
 html.embed .dnav{bottom:calc(76px + env(safe-area-inset-bottom));left:14px;right:14px;border:1px solid var(--line);border-radius:18px}
 html.embed main{padding-bottom:150px}
 </style></head><body>
@@ -81,7 +83,7 @@ html.embed main{padding-bottom:150px}
 <script src="nav.js"></script>
 <script>
 "use strict";
-const EMBED=/embed=1/.test(location.search)&&window.parent!==window; if(EMBED)document.documentElement.classList.add("embed");
+const EMBED=/embed=1/.test(location.search)&&window.parent!==window; if(EMBED){document.documentElement.classList.add("embed");document.documentElement.style.setProperty("--sat",(+(new URLSearchParams(location.search).get("sat"))||28)+"px");}
 const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 let D=[], view={s:null,t:null,f:"all"}, PAGE=25, shown=PAGE;
 const LS=k=>{try{return JSON.parse(localStorage.getItem(k)||"{}")}catch(e){return {}}}, SV=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};

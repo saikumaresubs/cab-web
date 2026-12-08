@@ -241,6 +241,7 @@ b{font-weight:700}
 <div class="popscrim" id="popscrim"></div><div class="pop" id="pop"></div>
 <div class="edge L" id="edgeL"></div><div class="edge R" id="edgeR"></div>
 
+<script src="pyq-core.js"></script>
 <script>
 const VERSION = "Web v2.2 · 5 Dec 2026";
 const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRPeCfDIRUCQaHNgzPtf1_DamnWkda34CKP63hmw4eXcZrLI2Zk2EjlVk2tIvC1KpO6YGWOahGGgQFV/pub?gid=1757907501&single=true&output=csv";
@@ -380,6 +381,7 @@ async function load(force){
     setCards(t); store.set("cab.csv",t); cachedAt=new Date().toISOString(); store.set("cab.cachedAt",cachedAt); err="";
   }catch(e){ err = cached ? "Offline: showing cards saved on this phone." : "Could not load cards. Check internet and tap refresh."; }
   loading=false; render();
+  const deep=new URLSearchParams(location.search).get("card"); if(deep&&!window._deep&&cards.find(c=>c.id===deep)){ window._deep=1; openCard(deep); }
 }
 
 /* ---------- pictures: Wikipedia + map tiles ---------- */
@@ -517,6 +519,7 @@ function statusIn(card,name){
   return "";
 }
 function hydrate(root){
+  root.querySelectorAll(".pyqs[data-card]").forEach(pq=>{ const c=window.PYQ&&cards.find(x=>x.id===pq.dataset.card); if(c) PYQ.decorate(pq.closest(".pane")||root,c); });
   (root||document).querySelectorAll(".vis[data-vis]:not([data-done])").forEach(el=>{
     el.dataset.done="1"; const v=parseVis(decodeURIComponent(el.dataset.vis)); if(!v) return;
     // reserve the space first so nothing jumps
@@ -706,7 +709,7 @@ function paneInner(c,ni){
    ${(()=>{ const st=storyOf(c); const all=mergeTraps(st); return all.length?`<div class="sec">TRAP FACTS${st.length>1?" · ALL UPDATES":""}</div>${trapsHTML(all.join(" • "))}${visSlot(c,"traps")}`:visSlot(c,"traps"); })()}
    ${storyOf(c).length>1?`<div class="sec">STORY SO FAR · ${storyOf(c).length} UPDATES</div><div class="tl">${storyOf(c).filter(x=>x.id!==c.id).map(x=>`<div class="ti"><div class="td">${fmtDate(x.date)}</div><div class="th">${md(x.headline)}</div>${factsHTML(x.facts)}</div>`).join("")}</div>`:""}
    ${c.depth_traps?`<div class="sec">DEEPER TRAPS</div>${trapsHTML(c.depth_traps)}`:""}
-   ${c.pyq?`<div class="sec" style="color:var(--grey)">PYQ</div><div class="pyq">${md(c.pyq)}</div>`:""}
+   <div class="sec" style="color:var(--grey)">PYQ</div>${c.pyq?`<div class="pyq">${md(c.pyq)}</div>`:""}<div class="pyqs" data-card="${esc(c.id)}"></div>
    ${c.url?`<a class="srcbtn" href="${esc(c.url)}" target="_blank" rel="noopener">${I.link} Source: ${esc(c.source||"open")}</a>`:""}
    ${c.qa?`<div class="qa">Check: ${esc(c.qa)}</div>`:""}`;
 }

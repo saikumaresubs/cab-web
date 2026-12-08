@@ -57,6 +57,7 @@ main{padding:12px 16px 90px;max-width:760px;margin:0 auto}
 .acts button.on{color:var(--green)}
 mark{background:var(--amberbg);color:var(--amber);border-radius:3px;padding:0 1px}
 .more{display:block;margin:6px auto 20px;color:var(--amber);border:.5px solid var(--line);border-radius:10px;padding:10px 18px}
+.news{margin-top:10px;font-size:13px;color:var(--t3)}.news a{display:block;color:var(--amber);text-decoration:none;margin-top:3px}.news small{color:var(--t3)}
 .empty{color:var(--t2);text-align:center;padding:40px 10px}
 </style></head><body>
 <header>
@@ -65,12 +66,20 @@ mark{background:var(--amberbg);color:var(--amber);border-radius:3px;padding:0 1p
  <div class="chips" id="chips"></div>
 </header>
 <main id="m"><p class="empty">Loading 1,400 questions…</p></main>
+<script src="pyq-core.js"></script>
 <script>
 "use strict";
 const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 let D=[], view={s:null,t:null,f:"all"}, PAGE=25, shown=PAGE;
 const LS=k=>{try{return JSON.parse(localStorage.getItem(k)||"{}")}catch(e){return {}}}, SV=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 let BM=LS("pyq_bm"), DONE=LS("pyq_done");
+function parseCSV(text){const rows=[];let row=[],f="",q=false;for(let i=0;i<text.length;i++){const c=text[i];if(q){if(c==='"'){if(text[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===','){row.push(f);f=""}else if(c==='\n'){row.push(f);rows.push(row);row=[];f=""}else if(c!=='\r')f+=c}if(f!==""||row.length){row.push(f);rows.push(row)}const head=(rows.shift()||[]).map(h=>h.trim().toLowerCase());return rows.filter(r=>r.length>5&&r.some(x=>x.trim())).map(r=>{const o={};head.forEach((h,i)=>o[h]=(r[i]||"").trim());return o})}
+let CA=[];try{const t=JSON.parse(localStorage.getItem("cab.csv")||"null");if(t)CA=parseCSV(t).filter(c=>c.headline&&c.facts)}catch(e){}
+let NEWS=null; // question index -> cards (built once, after core is ready)
+const HOT_DAYS=30, today=new Date();
+const recent=c=>{const m=String(c.date).match(/(\d{4})-(\d{2})-(\d{2})/);return m&&(today-new Date(+m[1],m[2]-1,+m[3]))/864e5<=HOT_DAYS};
+function newsFor(i){if(!NEWS||!CA.length)return[];return PYQ.cardsFor(i,CA)}
+function hotTopics(s){const h={};if(!NEWS)return h;D.forEach((d,i)=>{if(s&&d.s!==s)return;const n=newsFor(i).filter(recent).length;if(n)h[d.t]=(h[d.t]||0)+1});return h}
 /* ---------- smart search ---------- */
 const STOP=new Set("the a an of and or in on to for by with from as at is are was were be which what who whom following consider statements statement correct incorrect given above below select answer using code codes only none both many how one two three four with reference regard regarding india indian".split(" "));
 const SUF=["ationary","ational","ations","ation","ionary","ary","ments","ment","ings","ing","ions","ion","ers","er","ies","ed","al","s"];
@@ -165,7 +174,7 @@ function card(i,Q){const d=D[i];
   <div class="ans"><div><b style="color:var(--green)">Answer: (${"abcd"[d.a]||"?"})</b> ${esc(d.o[d.a]||"")}</div>
    ${d.f.length?`<h4>Correct facts</h4><ul>${d.f.map(f=>"<li>"+hl(f,Q)+"</li>").join("")}</ul>`:""}
    ${d.w.length?`<h4 class="w">Wrong statements, corrected</h4><ul>${d.w.map(f=>"<li>"+hl(f,Q)+"</li>").join("")}</ul>`:""}</div>
-  <div class="acts"><button data-rv="${i}">Show answer</button><button class="${DONE[d.id]?"on":""}" data-dn="${i}">${DONE[d.id]?"✓ Done":"Mark done"}</button></div></div>`}
+  ${(()=>{const n=newsFor(i);return n.length?`<div class="news">In news: ${n.slice(0,3).map(c=>`<a href="./?card=${encodeURIComponent(c.id)}">${esc(c.headline.replace(/\+\+|\*\*|__/g,""))} <small>${esc(c.date)}</small></a>`).join("")}</div>`:""})()}<div class="acts"><button data-rv="${i}">Show answer</button><button class="${DONE[d.id]?"on":""}" data-dn="${i}">${DONE[d.id]?"✓ Done":"Mark done"}</button></div></div>`}
 /* ---------- views ---------- */
 const SUBS=()=>[...new Set(D.map(d=>d.s))];
 function chips(){const f=[["all","All"],["bm","★ Saved"],["todo","Not done"]];
@@ -180,8 +189,9 @@ function render(){
     m.innerHTML=`<button class="crumb" data-back>‹ ${esc(view.s)}</button><h2 style="font-family:var(--serif);font-size:19px;margin:0 0 12px">${esc(view.t)}</h2>`+ids.map(i=>card(i)).join("");return}
   if(view.s){const g={};D.forEach((d,i)=>{if(d.s===view.s&&keep(i))(g[d.t]=g[d.t]||[]).push(d.y)});
     const ts=Object.keys(g).sort((a,b)=>g[b].length-g[a].length||Math.max(...g[b])-Math.max(...g[a]));
+    const hot=hotTopics(view.s); ts.sort((a,b)=>(hot[b]?1:0)-(hot[a]?1:0));
     $("#cnt").textContent=ts.length+" topics";
-    m.innerHTML=`<button class="crumb" data-home>‹ All subjects</button>`+ts.map(t=>{const ys=[...new Set(g[t])].sort((a,b)=>b-a);return `<button class="topic" data-t="${esc(t)}"><b>${esc(t)}</b><small>${g[t].length} Q · ${ys.join(", ")}</small></button>`}).join("");return}
+    m.innerHTML=`<button class="crumb" data-home>‹ All subjects</button>`+ts.map(t=>{const ys=[...new Set(g[t])].sort((a,b)=>b-a);return `<button class="topic" data-t="${esc(t)}"><b>${hot[t]?"🔥 ":""}${esc(t)}</b><small>${g[t].length} Q · ${ys.join(", ")}${hot[t]?` · ${hot[t]} Q linked to news (30 days)`:""}</small></button>`}).join("");return}
   const c={};D.forEach((d,i)=>{if(keep(i))c[d.s]=(c[d.s]||0)+1});$("#cnt").textContent=D.length+" Qs · 2013–2026";
   m.innerHTML=`<p class="hint">Smart search understands typos, word forms, acronyms (CPI, RBI, IUCN), years (2023 or 2019-2024), "exact phrases" and -excluded words.</p>`+SUBS().map(s=>`<button class="subj" data-s="${esc(s)}"><b>${esc(s)}</b><span>${c[s]||0} Q</span></button>`).join("");
 }
@@ -198,7 +208,7 @@ document.addEventListener("click",e=>{const t=e.target.closest("button");if(!t)r
   if(d.dn){const x=D[+d.dn];DONE[x.id]?delete DONE[x.id]:DONE[x.id]=1;SV("pyq_done",DONE);t.classList.toggle("on");t.textContent=DONE[x.id]?"✓ Done":"Mark done";return}
 });
 let tm;$("#q").addEventListener("input",()=>{clearTimeout(tm);tm=setTimeout(()=>{shown=PAGE;render()},180)});
-fetch("data/pyq/all.json").then(r=>r.json()).then(j=>{D=j;build();const u=new URLSearchParams(location.search).get("q");if(u)$("#q").value=u;render()})
+fetch("data/pyq/all.json").then(r=>r.json()).then(j=>{D=j;build();if(CA.length)PYQ.ready.then(()=>{NEWS=1;render()});const u=new URLSearchParams(location.search).get("q");if(u)$("#q").value=u;render()})
  .catch(()=>{$("#m").innerHTML='<p class="empty">Could not load questions. Check your connection.</p>'});
 if(typeof module!=="undefined")module.exports={};
 </script></body></html>

@@ -39,14 +39,14 @@ main{padding:12px 16px 90px;max-width:760px;margin:0 auto}
 .sp{flex:1}
 .bm{font-size:18px;color:var(--t3)}.bm.on{color:var(--amber)}
 .stem{font-family:var(--serif);font-size:16.5px;line-height:1.6}
-.stem p{margin:0 0 8px}
+.stem{display:flex;gap:8px}.qn{font-weight:600;color:var(--t2);flex:none}.qb{flex:1;min-width:0}.stem p{margin:0 0 8px}.st{display:flex;gap:8px;margin:0 0 6px;padding-left:4px}.st>span{flex:none;min-width:22px}td.n{width:34px;color:var(--t2)}
 .stem ol{margin:4px 0 8px;padding-left:24px}.stem li{margin:3px 0}
 .stem table{border-collapse:collapse;width:100%;margin:6px 0 10px;font-size:15px}
 .stem td,.stem th{border:.5px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top}
 .stem th{color:var(--t2);font-weight:600;background:var(--raised)}
 .opt{display:flex;gap:12px;align-items:flex-start;border:.5px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:8px;width:100%;text-align:left;font-family:var(--serif);font-size:15.5px}
-.opt i{font-style:normal;font-family:var(--sans);font-size:13px;background:var(--raised);border-radius:6px;padding:2px 8px;color:var(--t2)}
-.opt.ok{border-color:var(--green);background:#16241c}.opt.ok i{background:var(--green);color:#0d1f16}
+.opt i{font-style:normal;flex:none;min-width:26px;color:var(--t2)}
+.opt.ok{border-color:var(--green);background:#16241c}.opt.ok i{color:var(--green);font-weight:700}
 .opt.bad{border-color:var(--red);background:#2a1716}
 .ans{margin-top:12px;border-top:.5px solid var(--line);padding-top:10px;font-size:14.5px;display:none}
 .qc.rev .ans{display:block}
@@ -126,32 +126,42 @@ function search(raw){
 /* ---------- UPSC layout ---------- */
 function hl(s,Q){s=esc(s);if(!Q)return s;const ws=[...new Set(words(Q.raw+" "+Q.phr.join(" ")).filter(w=>w.length>2&&!STOP.has(w)&&!/^\d+$/.test(w)))];
   if(!ws.length)return s;return s.replace(new RegExp("\\b("+ws.map(w=>stem(w).replace(/[^a-z0-9]/g,"")).filter(Boolean).join("|")+")[a-z]*","gi"),"<mark>$&</mark>")}
+/* UPSC paper layout: each numbered statement on its own line with its own numeral (1. / I. / A.), pairs and List-I/II as tables, closing question on its own line */
+function norm(q){
+  q=String(q).replace(/\r/g,"");
+  if(!q.includes("\n")&&/\s1\.\s.+\s2\.\s/.test(q)){ // statements printed inline: split them
+    q=q.replace(/\s(?=(\d{1,2})\.\s)/g,(m,n,off,str)=>{const pre=str.slice(0,off);return /:\s*$|\.\s*$|\?\s*$|\)\s*$|[a-z]$/i.test(pre)?"\n":m});
+    q=q.replace(/([.?])\s+((?:Which|Select|How many|What|Choose)\b[^\n]*)$/,"$1\n$2");
+  }
+  return q;
+}
+const ROW=/^([A-H]|\d{1,2}|[IVX]{1,4})\.\s+(.*)$/, SEP=/\s+—\s+|\s+:\s+|\s+\|\s+/;
+function cell(r){const m=r.match(ROW);return [m[1]+"."].concat(m[2].replace(/\.$/,"").split(SEP))}
 function stemHTML(q,Q){
-  const L=q.split("\n").map(x=>x.trim()).filter(Boolean), out=[]; let i=0;
+  const L=norm(q).split("\n").map(x=>x.trim()).filter(Boolean), out=[]; let i=0;
+  const pairsQ=/pairs|List[- ]?I\b|match/i.test(q);
   while(i<L.length){
     const l=L[i];
-    // pairs / list-match table: a header "A — B" followed by numbered "1. x — y"
-    const ROW=/^([A-H]|\d+|[IVX]+)\.\s/, SEP=/ — | : /;
-    if(/ — /.test(l)&&!ROW.test(l)&&i+1<L.length&&ROW.test(L[i+1])&&SEP.test(L[i+1])){
-      const hd=l.split(" — ");let rows=[];i++;
-      while(i<L.length&&ROW.test(L[i])&&SEP.test(L[i])){const m=L[i].match(/^([A-H]|\d+|[IVX]+)\.\s(.*)$/);rows.push([m[1]+"."].concat(m[2].split(SEP)));i++}
-      out.push("<table><tr><th>#</th>"+hd.map(h=>"<th>"+hl(h,Q)+"</th>").join("")+"</tr>"+rows.map(r=>"<tr>"+r.map(c=>"<td>"+hl(c,Q)+"</td>").join("")+"</tr>").join("")+"</table>");continue;
+    // table: optional header "A — B" (or "(a : b)" in the first line), then rows "1. x — y" / "A. x — 1. y"
+    const isRow=x=>ROW.test(x)&&(/\s\|\s/.test(x)||(SEP.test(x.replace(ROW,"$2"))&&pairsQ));
+    if((/ — | \| /.test(l)&&!ROW.test(l)&&i+1<L.length&&isRow(L[i+1]))||isRow(l)){
+      let hd=null;
+      if(!ROW.test(l)){hd=l.split(/\s+—\s+|\s+\|\s+/);i++}
+      else{const m=(L[0].match(/\(([^():]+)\s:\s([^()]+)\)/));if(m)hd=[m[1],m[2]]}
+      const rows=[];while(i<L.length&&isRow(L[i])){rows.push(cell(L[i]));i++}
+      const w=Math.max(...rows.map(r=>r.length));
+      out.push("<table>"+(hd?"<tr><th></th>"+hd.map(h=>"<th>"+hl(h,Q)+"</th>").join("")+"</tr>":"")+rows.map(r=>"<tr>"+r.concat(Array(w-r.length).fill("")).map((c,k)=>"<td"+(k?"":' class="n"')+">"+hl(c,Q)+"</td>").join("")+"</tr>").join("")+"</table>");continue;
     }
-    if(/^(\d+|[IVX]+)\.\s/.test(l)&&/ — /.test(l)){ // pairs without header
-      let rows=[];while(i<L.length&&/^(\d+|[IVX]+)\.\s.* — /.test(L[i])){const m=L[i].match(/^(\d+|[IVX]+)\.\s(.*)$/);rows.push([m[1]+"."].concat(m[2].split(" — ")));i++}
-      out.push("<table>"+rows.map(r=>"<tr>"+r.map(c=>"<td>"+hl(c,Q)+"</td>").join("")+"</tr>").join("")+"</table>");continue;
-    }
-    if(/^\d+\.\s/.test(l)){let it=[];while(i<L.length&&/^\d+\.\s/.test(L[i])){it.push(L[i].replace(/^\d+\.\s*/,""));i++}
-      out.push("<ol>"+it.map(x=>"<li>"+hl(x,Q)+"</li>").join("")+"</ol>");continue;}
-    let h=hl(l,Q).replace(/^(Statement[- ]?(?:I{1,3}|IV)\s*:|[IVX]+\.)/,"<b>$1</b>");
-    out.push("<p>"+h+"</p>");i++;
+    const m=l.match(ROW);
+    if(m&&/^(\d{1,2}|[IVX]{1,4})$/.test(m[1])){out.push('<div class="st"><span>'+m[1]+'.</span><div>'+hl(m[2],Q)+'</div></div>');i++;continue}
+    out.push("<p>"+hl(l,Q)+"</p>");i++;
   }
   return out.join("");
 }
 function card(i,Q){const d=D[i];
   return `<div class="qc" id="c${i}"><div class="meta"><span class="yr">UPSC CSE <b>${d.y}</b></span><span>Q${d.n}</span><span class="tag">${esc(d.t)}</span>${d.p?'<span class="para">paraphrased</span>':""}<span class="sp"></span><button class="bm ${BM[d.id]?"on":""}" data-bm="${i}">${BM[d.id]?"★":"☆"}</button></div>
-  <div class="stem">${stemHTML(d.q,Q)}</div>
-  ${d.o.map((o,k)=>`<button class="opt" data-o="${i}:${k}"><i>${"ABCD"[k]}</i><span>${hl(o,Q)}</span></button>`).join("")}
+  <div class="stem"><div class="qn">Q.${d.n}</div><div class="qb">${stemHTML(d.q,Q)}</div></div>
+  ${d.o.map((o,k)=>`<button class="opt" data-o="${i}:${k}"><i>(${"abcd"[k]})</i><span>${hl(o,Q)}</span></button>`).join("")}
   <div class="ans"><div><b style="color:var(--green)">Answer: (${"abcd"[d.a]||"?"})</b> ${esc(d.o[d.a]||"")}</div>
    ${d.f.length?`<h4>Correct facts</h4><ul>${d.f.map(f=>"<li>"+hl(f,Q)+"</li>").join("")}</ul>`:""}
    ${d.w.length?`<h4 class="w">Wrong statements, corrected</h4><ul>${d.w.map(f=>"<li>"+hl(f,Q)+"</li>").join("")}</ul>`:""}</div>

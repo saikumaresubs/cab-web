@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#121110">
+<title>PYQ · Current Affairs Bank</title>
+<style>
+:root{--bg:#121110;--card:#1B1A18;--raised:#222019;--line:#2C2A26;--t1:#F2EDE4;--t2:#A39C90;--t3:#6E685F;--amber:#E8A33D;--green:#5FB38A;--red:#E8615A;--amberbg:#3a2c14;
+--serif:"Noto Serif","Source Serif 4",Georgia,"Times New Roman",serif;--sans:Roboto,"Segoe UI",system-ui,-apple-system,sans-serif}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--t1);font-family:var(--sans);font-size:16px;line-height:1.55}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 16px 10px;border-bottom:.5px solid var(--line)}
+.top{display:flex;align-items:center;gap:10px}
+.top a{color:var(--t2);text-decoration:none;font-size:14px}
+h1{font-family:var(--serif);font-size:22px;margin:0;flex:1}
+.cnt{color:var(--t3);font-size:13px}
+.sb{display:flex;gap:8px;margin-top:10px}
+#q{flex:1;background:var(--card);border:.5px solid var(--line);border-radius:12px;color:var(--t1);padding:11px 14px;font-size:16px;outline:none}
+#q:focus{border-color:var(--amber)}
+.chips{display:flex;gap:6px;overflow-x:auto;margin-top:10px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{white-space:nowrap;border:.5px solid var(--line);border-radius:16px;padding:5px 11px;font-size:13px;color:var(--t2);background:var(--card)}
+.chip.on{background:var(--amberbg);border-color:var(--amber);color:var(--amber)}
+main{padding:12px 16px 90px;max-width:760px;margin:0 auto}
+.hint{color:var(--t3);font-size:13px;margin:2px 0 12px}
+.subj{display:flex;justify-content:space-between;align-items:center;background:var(--card);border:.5px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:10px;width:100%;text-align:left}
+.subj b{font-family:var(--serif);font-size:18px;font-weight:600}
+.subj span{color:var(--t3);font-size:13px}
+.topic{display:block;width:100%;text-align:left;padding:12px 2px;border-bottom:.5px solid var(--line)}
+.topic b{font-weight:500;font-size:15px}
+.topic small{display:block;color:var(--t3);font-size:12.5px;margin-top:2px}
+.crumb{color:var(--amber);font-size:14px;margin-bottom:10px;display:inline-block}
+.qc{background:var(--card);border:.5px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:14px}
+.meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12.5px;color:var(--t3);margin-bottom:8px}
+.yr{border:.5px solid var(--line);border-radius:8px;padding:1px 8px;color:var(--t2)}
+.yr b{color:#8fb4e8;font-weight:600}
+.tag{color:var(--amber)}
+.para{color:var(--t3);font-style:italic}
+.sp{flex:1}
+.bm{font-size:18px;color:var(--t3)}.bm.on{color:var(--amber)}
+.stem{font-family:var(--serif);font-size:16.5px;line-height:1.6}
+.stem p{margin:0 0 8px}
+.stem ol{margin:4px 0 8px;padding-left:24px}.stem li{margin:3px 0}
+.stem table{border-collapse:collapse;width:100%;margin:6px 0 10px;font-size:15px}
+.stem td,.stem th{border:.5px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top}
+.stem th{color:var(--t2);font-weight:600;background:var(--raised)}
+.opt{display:flex;gap:12px;align-items:flex-start;border:.5px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:8px;width:100%;text-align:left;font-family:var(--serif);font-size:15.5px}
+.opt i{font-style:normal;font-family:var(--sans);font-size:13px;background:var(--raised);border-radius:6px;padding:2px 8px;color:var(--t2)}
+.opt.ok{border-color:var(--green);background:#16241c}.opt.ok i{background:var(--green);color:#0d1f16}
+.opt.bad{border-color:var(--red);background:#2a1716}
+.ans{margin-top:12px;border-top:.5px solid var(--line);padding-top:10px;font-size:14.5px;display:none}
+.qc.rev .ans{display:block}
+.ans h4{margin:6px 0 4px;font-size:12.5px;letter-spacing:.06em;color:var(--green);text-transform:uppercase}
+.ans h4.w{color:var(--red)}
+.ans ul{margin:0;padding-left:18px}.ans li{margin:3px 0}
+.acts{display:flex;gap:14px;margin-top:10px;font-size:13.5px;color:var(--t2)}
+.acts button.on{color:var(--green)}
+mark{background:var(--amberbg);color:var(--amber);border-radius:3px;padding:0 1px}
+.more{display:block;margin:6px auto 20px;color:var(--amber);border:.5px solid var(--line);border-radius:10px;padding:10px 18px}
+.empty{color:var(--t2);text-align:center;padding:40px 10px}
+</style></head><body>
+<header>
+ <div class="top"><a href="./">‹ CAB</a><h1>PYQ Bank</h1><span class="cnt" id="cnt"></span></div>
+ <div class="sb"><input id="q" type="search" placeholder="Search: coal auction, 2023 tiger, CPI, Article 21, -wrong…" autocomplete="off"></div>
+ <div class="chips" id="chips"></div>
+</header>
+<main id="m"><p class="empty">Loading 1,400 questions…</p></main>
+<script>
+"use strict";
+const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let D=[], view={s:null,t:null,f:"all"}, PAGE=25, shown=PAGE;
+const LS=k=>{try{return JSON.parse(localStorage.getItem(k)||"{}")}catch(e){return {}}}, SV=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let BM=LS("pyq_bm"), DONE=LS("pyq_done");
+/* ---------- smart search ---------- */
+const STOP=new Set("the a an of and or in on to for by with from as at is are was were be which what who whom following consider statements statement correct incorrect given above below select answer using code codes only none both many how one two three four with reference regard regarding india indian".split(" "));
+const SUF=["ationary","ational","ations","ation","ionary","ary","ments","ment","ings","ing","ions","ion","ers","er","ies","ed","al","s"];
+function stem(w){for(let k=0;k<2;k++){const s=SUF.find(x=>w.length-x.length>=4&&w.endsWith(x)&&!w.endsWith("ss"));if(!s)break;w=w.slice(0,-s.length)}return w.slice(0,7)}
+const SYN={cpi:"consumer price index",wpi:"wholesale price index",gdp:"gross domestic product",gst:"goods services tax",rbi:"reserve bank",mpc:"monetary policy committee",fdi:"foreign direct investment",fpi:"foreign portfolio investment",msp:"minimum support price",npa:"non performing assets",sebi:"securities exchange board",iucn:"iucn red list",wpa:"wildlife protection act",cites:"cites",un:"united nations",unesco:"unesco",who:"world health organization",wto:"world trade organization",imf:"international monetary fund",isro:"isro space",drdo:"drdo defence",ngt:"national green tribunal",cag:"comptroller auditor general",eci:"election commission",ec:"election commission",sc:"supreme court",hc:"high court",dpsp:"directive principles",fr:"fundamental rights",ias:"civil services",ipcc:"ipcc climate",unfccc:"unfccc climate",cop:"conference parties",ev:"electric vehicle",ai:"artificial intelligence",gm:"genetically modified",bt:"bt cotton",ldc:"least developed",sez:"special economic zone",upi:"unified payments interface",nbfc:"non banking financial",repo:"repo rate",crr:"cash reserve ratio",slr:"statutory liquidity ratio",omo:"open market operations",lpg:"liquefied petroleum gas",ozone:"ozone",ghg:"greenhouse gas",co2:"carbon dioxide",ndc:"nationally determined contributions"};
+const ORD={"1st":"first","2nd":"second","3rd":"third","4th":"fourth","5th":"fifth","6th":"sixth","7th":"seventh","8th":"eighth","9th":"ninth","10th":"tenth","11th":"eleventh","12th":"twelfth"};
+const words=s=>(String(s).toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").match(/[a-z0-9]+/g)||[]);
+const toks=s=>words(s).map(w=>ORD[w]||w).filter(w=>w.length>1&&!STOP.has(w)).map(stem);
+let IDX=null;
+function build(){ // per-question term weights: stem 3x, options 2x, topic 3x, answer facts 1x
+  const df={}, docs=D.map(d=>{const m=new Map(),add=(s,w)=>toks(s).forEach(t=>m.set(t,(m.get(t)||0)+w));
+    add(d.q,3);d.o.forEach(o=>add(o,2));add(d.t,3);add(d.s,1);d.f.forEach(f=>add(f,1));d.w.forEach(f=>add(f,1));
+    m.forEach((_,t)=>df[t]=(df[t]||0)+1);return m;});
+  const vocab=Object.keys(df);
+  IDX={docs,df,vocab,N:D.length};
+}
+function lev(a,b,max){if(Math.abs(a.length-b.length)>max)return max+1;let p=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){let c=[i],mn=i;for(let j=1;j<=b.length;j++){c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));mn=Math.min(mn,c[j])}if(mn>max)return max+1;p=c}return p[b.length]}
+function expand(t){ // exact stem, else prefix, else typo-tolerant
+  if(IDX.df[t])return[[t,1]];
+  const pre=IDX.vocab.filter(v=>v.startsWith(t)&&t.length>=3).slice(0,6).map(v=>[v,.9]);
+  const mx=t.length>=7?2:t.length>=4?1:0; if(!mx)return pre;
+  return pre.concat(IDX.vocab.filter(v=>v[0]===t[0]).map(v=>[v,lev(t,v,mx)]).filter(x=>x[1]<=mx).sort((a,b)=>a[1]-b[1]||IDX.df[b[0]]-IDX.df[a[0]]).slice(0,3).map(x=>[x[0],.75]).filter(x=>!pre.some(p=>p[0]===x[0])));
+}
+function parseQ(raw){ // filters: years (2013-2026, 2019-2022), "phrase", -exclude, subject names
+  const o={years:null,phr:[],neg:[],terms:[],raw};
+  let s=raw.replace(/"([^"]+)"/g,(_,p)=>{o.phr.push(p.toLowerCase());return " "+p+" "});
+  s=s.replace(/\b(20[12]\d|199\d)\s*[-–]\s*(20[12]\d)\b/g,(_,a,b)=>{o.years=[+a,+b];return " "});
+  s=s.replace(/\b(20[12]\d|199\d)\b/g,(_,a)=>{o.years=o.years||[+a,+a];return " "});
+  s=s.replace(/(^|\s)-(\w+)/g,(_,a,w)=>{o.neg.push(stem(w.toLowerCase()));return " "});
+  o.auto=[];(raw.toLowerCase().match(/\b(article|articles|schedule|amendment|section|part)\s+[0-9a-z]+\b|\b[a-z]+\s+(schedule|amendment)\b/g)||[]).forEach(p=>o.auto.push(p.replace(/\b(\d+)(st|nd|rd|th)\b/,(m,n)=>ORD[m]||m)));
+  let ex=s; words(s).forEach(w=>{if(SYN[w])ex+=" "+SYN[w]});
+  o.terms=[...new Set(toks(ex))]; return o;
+}
+function search(raw){
+  const Q=parseQ(raw), res=[], N=IDX.N;
+  const groups=Q.terms.map(t=>expand(t)).filter(g=>g.length);
+  D.forEach((d,i)=>{
+    if(Q.years&&(d.y<Q.years[0]||d.y>Q.years[1]))return;
+    const m=IDX.docs[i]; if(Q.neg.some(t=>m.has(t)))return;
+    let s=0,hit=0;
+    groups.forEach(g=>{let best=0;g.forEach(([t,wt])=>{const f=m.get(t);if(f){const idf=Math.log(1+(N-IDX.df[t]+.5)/(IDX.df[t]+.5));best=Math.max(best,wt*idf*(f*2.2)/(f+1.2))}});if(best){s+=best;hit++}});
+    if(groups.length&&!hit)return;
+    if(groups.length>1)s*=Math.pow(hit/groups.length,1.5)*(hit===groups.length?1.4:1); // prefer questions matching all words
+    const txt=(d.q+" "+d.o.join(" ")).toLowerCase();
+    if(Q.phr.length){if(!Q.phr.every(p=>txt.includes(p)))return;s+=5}
+    Q.auto.forEach(p=>{if(new RegExp("\\b"+p.replace(/\s+/g,"\\s+")+"\\b").test(txt))s+=8});
+    if(!groups.length&&!Q.phr.length&&!Q.years)return;
+    res.push([s+(d.y-2013)*.01,i]);
+  });
+  res.sort((a,b)=>b[0]-a[0]);
+  return {ids:res.map(r=>r[1]),Q};
+}
+/* ---------- UPSC layout ---------- */
+function hl(s,Q){s=esc(s);if(!Q)return s;const ws=[...new Set(words(Q.raw+" "+Q.phr.join(" ")).filter(w=>w.length>2&&!STOP.has(w)&&!/^\d+$/.test(w)))];
+  if(!ws.length)return s;return s.replace(new RegExp("\\b("+ws.map(w=>stem(w).replace(/[^a-z0-9]/g,"")).filter(Boolean).join("|")+")[a-z]*","gi"),"<mark>$&</mark>")}
+function stemHTML(q,Q){
+  const L=q.split("\n").map(x=>x.trim()).filter(Boolean), out=[]; let i=0;
+  while(i<L.length){
+    const l=L[i];
+    // pairs / list-match table: a header "A — B" followed by numbered "1. x — y"
+    const ROW=/^([A-H]|\d+|[IVX]+)\.\s/, SEP=/ — | : /;
+    if(/ — /.test(l)&&!ROW.test(l)&&i+1<L.length&&ROW.test(L[i+1])&&SEP.test(L[i+1])){
+      const hd=l.split(" — ");let rows=[];i++;
+      while(i<L.length&&ROW.test(L[i])&&SEP.test(L[i])){const m=L[i].match(/^([A-H]|\d+|[IVX]+)\.\s(.*)$/);rows.push([m[1]+"."].concat(m[2].split(SEP)));i++}
+      out.push("<table><tr><th>#</th>"+hd.map(h=>"<th>"+hl(h,Q)+"</th>").join("")+"</tr>"+rows.map(r=>"<tr>"+r.map(c=>"<td>"+hl(c,Q)+"</td>").join("")+"</tr>").join("")+"</table>");continue;
+    }
+    if(/^(\d+|[IVX]+)\.\s/.test(l)&&/ — /.test(l)){ // pairs without header
+      let rows=[];while(i<L.length&&/^(\d+|[IVX]+)\.\s.* — /.test(L[i])){const m=L[i].match(/^(\d+|[IVX]+)\.\s(.*)$/);rows.push([m[1]+"."].concat(m[2].split(" — ")));i++}
+      out.push("<table>"+rows.map(r=>"<tr>"+r.map(c=>"<td>"+hl(c,Q)+"</td>").join("")+"</tr>").join("")+"</table>");continue;
+    }
+    if(/^\d+\.\s/.test(l)){let it=[];while(i<L.length&&/^\d+\.\s/.test(L[i])){it.push(L[i].replace(/^\d+\.\s*/,""));i++}
+      out.push("<ol>"+it.map(x=>"<li>"+hl(x,Q)+"</li>").join("")+"</ol>");continue;}
+    let h=hl(l,Q).replace(/^(Statement[- ]?(?:I{1,3}|IV)\s*:|[IVX]+\.)/,"<b>$1</b>");
+    out.push("<p>"+h+"</p>");i++;
+  }
+  return out.join("");
+}
+function card(i,Q){const d=D[i];
+  return `<div class="qc" id="c${i}"><div class="meta"><span class="yr">UPSC CSE <b>${d.y}</b></span><span>Q${d.n}</span><span class="tag">${esc(d.t)}</span>${d.p?'<span class="para">paraphrased</span>':""}<span class="sp"></span><button class="bm ${BM[d.id]?"on":""}" data-bm="${i}">${BM[d.id]?"★":"☆"}</button></div>
+  <div class="stem">${stemHTML(d.q,Q)}</div>
+  ${d.o.map((o,k)=>`<button class="opt" data-o="${i}:${k}"><i>${"ABCD"[k]}</i><span>${hl(o,Q)}</span></button>`).join("")}
+  <div class="ans"><div><b style="color:var(--green)">Answer: (${"abcd"[d.a]||"?"})</b> ${esc(d.o[d.a]||"")}</div>
+   ${d.f.length?`<h4>Correct facts</h4><ul>${d.f.map(f=>"<li>"+hl(f,Q)+"</li>").join("")}</ul>`:""}
+   ${d.w.length?`<h4 class="w">Wrong statements, corrected</h4><ul>${d.w.map(f=>"<li>"+hl(f,Q)+"</li>").join("")}</ul>`:""}</div>
+  <div class="acts"><button data-rv="${i}">Show answer</button><button class="${DONE[d.id]?"on":""}" data-dn="${i}">${DONE[d.id]?"✓ Done":"Mark done"}</button></div></div>`}
+/* ---------- views ---------- */
+const SUBS=()=>[...new Set(D.map(d=>d.s))];
+function chips(){const f=[["all","All"],["bm","★ Saved"],["todo","Not done"]];
+  $("#chips").innerHTML=f.map(([k,l])=>`<button class="chip ${view.f===k?"on":""}" data-f="${k}">${l}</button>`).join("")+SUBS().map(s=>`<button class="chip ${view.s===s?"on":""}" data-s="${esc(s)}">${esc(s)}</button>`).join("");}
+const keep=i=>view.f==="bm"?BM[D[i].id]:view.f==="todo"?!DONE[D[i].id]:true;
+function render(){
+  chips(); const q=$("#q").value.trim(), m=$("#m");
+  if(q){const r=search(q);let ids=r.ids.filter(keep);if(view.s)ids=ids.filter(i=>D[i].s===view.s);
+    $("#cnt").textContent=ids.length+" found";
+    m.innerHTML=ids.length?`<p class="hint">Ranked by relevance${r.Q.years?` · ${r.Q.years[0]}${r.Q.years[1]!==r.Q.years[0]?"–"+r.Q.years[1]:""}`:""}${r.Q.neg.length?" · excluding "+r.Q.neg.join(", "):""}</p>`+ids.slice(0,shown).map(i=>card(i,r.Q)).join("")+(ids.length>shown?`<button class="more" data-more>Show more (${ids.length-shown})</button>`:""):`<p class="empty">No question matches “${esc(q)}”.</p>`;return}
+  if(view.t){const ids=D.map((_,i)=>i).filter(i=>D[i].s===view.s&&D[i].t===view.t&&keep(i));$("#cnt").textContent=ids.length+" Qs";
+    m.innerHTML=`<button class="crumb" data-back>‹ ${esc(view.s)}</button><h2 style="font-family:var(--serif);font-size:19px;margin:0 0 12px">${esc(view.t)}</h2>`+ids.map(i=>card(i)).join("");return}
+  if(view.s){const g={};D.forEach((d,i)=>{if(d.s===view.s&&keep(i))(g[d.t]=g[d.t]||[]).push(d.y)});
+    const ts=Object.keys(g).sort((a,b)=>g[b].length-g[a].length||Math.max(...g[b])-Math.max(...g[a]));
+    $("#cnt").textContent=ts.length+" topics";
+    m.innerHTML=`<button class="crumb" data-home>‹ All subjects</button>`+ts.map(t=>{const ys=[...new Set(g[t])].sort((a,b)=>b-a);return `<button class="topic" data-t="${esc(t)}"><b>${esc(t)}</b><small>${g[t].length} Q · ${ys.join(", ")}</small></button>`}).join("");return}
+  const c={};D.forEach((d,i)=>{if(keep(i))c[d.s]=(c[d.s]||0)+1});$("#cnt").textContent=D.length+" Qs · 2013–2026";
+  m.innerHTML=`<p class="hint">Smart search understands typos, word forms, acronyms (CPI, RBI, IUCN), years (2023 or 2019-2024), "exact phrases" and -excluded words.</p>`+SUBS().map(s=>`<button class="subj" data-s="${esc(s)}"><b>${esc(s)}</b><span>${c[s]||0} Q</span></button>`).join("");
+}
+document.addEventListener("click",e=>{const t=e.target.closest("button");if(!t)return;const d=t.dataset;
+  if(d.f){view.f=d.f;shown=PAGE;render();return}
+  if(d.s!==undefined){view.s=view.s===d.s&&!view.t&&$("#q").value?null:d.s;view.t=null;shown=PAGE;render();scrollTo(0,0);return}
+  if(d.t!==undefined){view.t=d.t;render();scrollTo(0,0);return}
+  if(d.back!==undefined){view.t=null;render();return}
+  if(d.home!==undefined){view.s=null;view.t=null;render();return}
+  if(d.more!==undefined){shown+=PAGE;render();return}
+  if(d.rv){const c=$("#c"+d.rv);c.classList.toggle("rev");const x=D[+d.rv];c.querySelectorAll(".opt")[x.a]?.classList.toggle("ok",c.classList.contains("rev"));t.textContent=c.classList.contains("rev")?"Hide answer":"Show answer";return}
+  if(d.o){const[i,k]=d.o.split(":").map(Number),c=$("#c"+i),x=D[i];c.classList.add("rev");c.querySelectorAll(".opt").forEach((b,j)=>{b.classList.toggle("ok",j===x.a);b.classList.toggle("bad",j===k&&k!==x.a)});c.querySelector("[data-rv]").textContent="Hide answer";return}
+  if(d.bm){const x=D[+d.bm];BM[x.id]?delete BM[x.id]:BM[x.id]=1;SV("pyq_bm",BM);t.classList.toggle("on");t.textContent=BM[x.id]?"★":"☆";return}
+  if(d.dn){const x=D[+d.dn];DONE[x.id]?delete DONE[x.id]:DONE[x.id]=1;SV("pyq_done",DONE);t.classList.toggle("on");t.textContent=DONE[x.id]?"✓ Done":"Mark done";return}
+});
+let tm;$("#q").addEventListener("input",()=>{clearTimeout(tm);tm=setTimeout(()=>{shown=PAGE;render()},180)});
+fetch("data/pyq/all.json").then(r=>r.json()).then(j=>{D=j;build();const u=new URLSearchParams(location.search).get("q");if(u)$("#q").value=u;render()})
+ .catch(()=>{$("#m").innerHTML='<p class="empty">Could not load questions. Check your connection.</p>'});
+if(typeof module!=="undefined")module.exports={};
+</script></body></html>

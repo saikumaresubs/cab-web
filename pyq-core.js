@@ -21,13 +21,18 @@
   const bigrams = s => { const q = seq(s), o = new Set(); for (let i = 1; i < q.length; i++) o.add(q[i - 1] + " " + q[i]); return o; };
 
   const P = window.PYQ = {D: [], ready: null};
+  P._counts = s => counts(s);
   const VK = "pyq.veto"; let VETO = {}; try { VETO = JSON.parse(localStorage.getItem(VK) || "{}"); } catch (_) {}
   const vetoOf = id => VETO[id] || [];
+  P.unveto = function (cardId, qid) { VETO[cardId] = (VETO[cardId] || []).filter(x => x !== qid); try { localStorage.setItem(VK, JSON.stringify(VETO)); } catch (_) {} revCache = null; };
   P.veto = function (cardId, qid) { (VETO[cardId] = VETO[cardId] || []).push(qid); try { localStorage.setItem(VK, JSON.stringify(VETO)); } catch (_) {} revCache = null; };
-  let docs = [], df = {}, N = 1;
+  let docs = [], df = {}, N = 1, bdf = {}, avgLen = 1;
   P.ready = fetch("data/pyq/all.json").then(r => r.json()).then(D => {
     P.D = D; N = D.length;
-    docs = D.map(d => { const full = d.q + " " + d.o.join(" "); const t = new Set(counts(full).keys()); t.forEach(w => df[w] = (df[w] || 0) + 1); return [t, bigrams(full)]; });
+    docs = D.map(d => { const full = d.q + " " + d.o.join(" "); const t = new Set(counts(full).keys()); t.forEach(w => df[w] = (df[w] || 0) + 1);
+      const m = counts(full); counts(d.f.concat(d.w).join(" ")).forEach((n, w) => m.set(w, (m.get(w) || 0) + n * .7)); // answer facts enrich the question
+      let len = 0; m.forEach(v => len += v); return [t, bigrams(full), m, len]; });
+    docs.forEach(x => x[2].forEach((_, w) => bdf[w] = (bdf[w] || 0) + 1)); avgLen = docs.reduce((a, x) => a + x[3], 0) / N;
     return P;
   });
 
@@ -36,24 +41,20 @@
     nDirect = nDirect || 4; nRel = nRel || 12;
     const head = String(c.headline || "") + " " + String(c.tag || "").replace(/^[^·]*·\s*/, "");
     const body = String(c.facts || "") + " " + String(c.traps || "") + " " + String(c.depth_traps || "");
-    const h = counts(head), q = counts(head + " " + body), w = new Map();
-    q.forEach((tf, t) => { const d = df[t]; if (d && d <= 80) w.set(t, Math.log(N / d) * (1 + Math.log(tf))); });
-    const hw = [...h.keys()].filter(t => w.has(t) && df[t] <= 30), max = Math.max(0, ...hw.map(t => w.get(t)));
-    const core = hw.filter(t => w.get(t) >= 0.6 * max), top = core.slice().sort((a, b) => w.get(b) - w.get(a))[0];
-    const mainW = core.filter(t => w.get(t) >= 0.85 * max), qb = [...bigrams(head + " " + body)].filter(g => g.split(" ").every(t => w.has(t)));
-    let res = [];
-    docs.forEach(([d, db], i) => {
-      const key = core.filter(t => d.has(t)); if (!key.length) return;
-      let cs = 0, b = 0, ph = 0; w.forEach((x, t) => { if (d.has(t)) { if (core.indexOf(t) >= 0) cs += x; else b += x; } });
-      qb.forEach(g => { if (db.has(g)) { ph++; b += g.split(" ").reduce((a, t) => a + w.get(t), 0); } });
-      if (key.length < 2 && !ph && (WEAK.has(key[0]) || (key[0] !== top && mainW.indexOf(key[0]) < 0))) return;
-      res.push({i: i, s: cs * 3 + b, must: key.some(t => mainW.indexOf(t) >= 0)});
-    });
-    res.sort((a, b) => b.s - a.s);
-    const floor = res.length ? 0.3 * res[0].s : 0;
-    res = res.filter(x => x.s >= floor || x.must);
+    // BM25 over question + options + answer facts. Query = headline/tag x3, the card's ++key terms++ x2, all card text x1; rare headline words count double
+    const h = counts(head), keyT = counts((body.match(/\+\+([^+]+)\+\+/g) || []).join(" ").replace(/\+/g, " ")), q = new Map();
+    const add = (m, wt) => m.forEach((n, t) => q.set(t, (q.get(t) || 0) + n * wt));
+    add(h, 3); add(keyT, 2); add(counts(body), 1);
+    const idf = t => Math.log(1 + (N - bdf[t] + .5) / (bdf[t] + .5));
+    let res = docs.map(([, , m, len], i) => { let sc = 0;
+      q.forEach((qw, t) => { const f = m.get(t); if (!f || !bdf[t]) return; const boost = h.has(t) && bdf[t] <= 5 ? 2 : 1;
+        sc += Math.min(qw, 4) * boost * idf(t) * f * 2.2 / (f + 1.2 * (.25 + .75 * len / avgLen)); });
+      return {i: i, s: sc}; }).filter(x => x.s > 0).sort((a, b) => b.s - a.s);
+    const top0 = res.length ? res[0].s : 0;
+    res.forEach(x => x.must = x.s >= .55 * top0);
+    if (top0 < 45) res = []; // nothing in UPSC's papers really matches this card
     const veto = vetoOf(c.id), ok = i => veto.indexOf(P.D[i].id) < 0;
-    const dres = res.filter(x => ok(x.i)).slice(0, nDirect), direct = dres.map(x => x.i);
+    const dres = res.filter(x => ok(x.i) && x.s >= .55 * top0).slice(0, nDirect), direct = dres.map(x => x.i);
     // RELATED = other PYQs in the micro-topics of the strong closest PYQs (teacher-level grouping), plus word matches on the card's MAIN word
     const T = {}, topS = dres.length ? dres[0].s : 0;
     const ALLY = {"Environment": ["Environment", "Geography", "Agriculture", "Science & Tech"], "Geography": ["Geography", "Environment", "Agriculture"], "Agriculture": ["Agriculture", "Economy", "Geography", "Environment"],
@@ -61,10 +62,11 @@
       "International Relations": ["International Relations", "Economy", "Society & Security"], "Society & Security": ["Society & Security", "Polity", "Science & Tech", "International Relations"]};
     const cs0 = String(c.subject || ""), csub = /Environment/.test(cs0) ? "Environment" : /Polity/.test(cs0) ? "Polity" : /Society|Security/.test(cs0) ? "Society & Security" : cs0;
     const allow = ALLY[csub]; // a topic counts only if its question sits in the card's subject family (Diving Support Craft must not pull Swadeshi crafts)
-    dres.forEach((x, r) => { if (x.s >= 0.5 * topS && (!allow || allow.indexOf(P.D[x.i].s) >= 0)) (P.D[x.i].tt || []).forEach(t => T[t] = (T[t] || 0) + (nDirect - r)); });
+    dres.forEach((x, r) => { if (x.s >= 0.6 * topS && (!allow || allow.indexOf(P.D[x.i].s) >= 0)) (P.D[x.i].tt || []).forEach(t => T[t] = (T[t] || 0) + (nDirect - r)); });
     const cand = new Map();
-    P.D.forEach((d, i) => { if (direct.indexOf(i) >= 0 || !ok(i)) return; let s = 0; (d.tt || []).forEach(t => { if (T[t]) s += T[t]; }); if (s) cand.set(i, s * 10); });
-    res.forEach(x => { if (x.must && direct.indexOf(x.i) < 0 && ok(x.i)) cand.set(x.i, (cand.get(x.i) || 0) + 8 + x.s / (topS || 1)); });
+    const bs = new Map(res.map(x => [x.i, x.s]));
+    P.D.forEach((d, i) => { if (direct.indexOf(i) >= 0 || !ok(i) || (bs.get(i) || 0) < .1 * top0) return; let s = 0; (d.tt || []).forEach(t => { if (T[t]) s += T[t]; }); if (s) cand.set(i, s * 10 + 10 * (bs.get(i) || 0) / (top0 || 1)); }); // same topic AND shares words with this card
+    res.forEach(x => { if (x.s >= .4 * top0 && direct.indexOf(x.i) < 0 && ok(x.i)) cand.set(x.i, (cand.get(x.i) || 0) + 8 + 10 * x.s / (top0 || 1)); });
     const related = [...cand.entries()].sort((a, b) => b[1] - a[1] || P.D[b[0]].y - P.D[a[0]].y).slice(0, nRel).map(e => e[0]);
     // every ↺year on the card -> the best-matching question of that year (from the full ranked list)
     const byYear = {};
@@ -249,19 +251,25 @@
       box._link = L; box._card = c.id; box._cardObj = c;
     });
   };
-  /* long-press a PYQ chip (0.55 s) -> "Not related" -> it disappears from this card on this phone; kept in localStorage "pyq.veto" for tuning */
-  let lpT = null, lpFired = 0;
+  /* long-press a PYQ chip (0.5 s) -> it is removed from this card at once (vibration + "Removed · Undo" for 4 s). Saved in localStorage "pyq.veto". */
+  let lpT = null, lpFired = 0, toast = null;
+  const undoToast = (box, cardId, qid) => {
+    if (!toast) { toast = document.createElement("div"); toast.style.cssText = "position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:80;background:var(--toastbg,#2e2b25);color:#F5F1E8;border-radius:22px;padding:10px 16px;font-size:14px;display:flex;gap:16px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.3);transition:opacity .2s"; document.body.appendChild(toast); }
+    toast.innerHTML = 'Removed from this card <button style="color:#E8A33D;background:none;border:0;font-size:14px;font-weight:600">Undo</button>'; toast.style.opacity = 1; toast.style.display = "flex";
+    toast.querySelector("button").onclick = () => { P.unveto(cardId, qid); toast.style.display = "none"; P.redecorate(box); };
+    clearTimeout(toast._t); toast._t = setTimeout(() => { toast.style.opacity = 0; setTimeout(() => toast.style.display = "none", 200); }, 4000);
+  };
+  document.addEventListener("contextmenu", e => { if (e.target.closest(".pyqs .pchip")) e.preventDefault(); }, true);
   document.addEventListener("touchstart", e => { const ch = e.target.closest(".pyqs .pchip[data-q]"); if (!ch) return;
-    lpT = setTimeout(() => { lpFired = Date.now(); if (navigator.vibrate) navigator.vibrate(12);
-      const old = ch.innerHTML; ch.classList.add("veto"); ch.innerHTML = "Not related ✕"; ch.dataset.vq = "1";
-      setTimeout(() => { if (ch.dataset.vq) { delete ch.dataset.vq; ch.classList.remove("veto"); ch.innerHTML = old; } }, 3500); }, 550); }, {passive: true});
+    lpT = setTimeout(() => { lpFired = Date.now(); if (navigator.vibrate) navigator.vibrate(15);
+      const box = ch.closest(".pyqs"); P.veto(box._card, ch.dataset.q);
+      ch.style.transition = "opacity .22s, transform .22s"; ch.style.opacity = 0; ch.style.transform = "scale(.92)";
+      setTimeout(() => P.redecorate(box), 230); undoToast(box, box._card, ch.dataset.q); }, 500); }, {passive: true});
   ["touchend", "touchmove", "touchcancel"].forEach(ev => document.addEventListener(ev, () => clearTimeout(lpT), {passive: true}));
   document.addEventListener("click", e => {
     const t = e.target.closest("[data-xi],[data-xall],[data-xd]"); if (!t || (sheet && sheet.contains(t)) || (dk && dk.contains(t))) return;
     e.stopPropagation(); e.preventDefault();
-    if (Date.now() - lpFired < 600 && !t.dataset.vq) return; // the release of the long-press itself
-    if (t.dataset.vq) { const box = t.closest(".pyqs"); P.veto(box._card, t.dataset.q); t.style.transition = "opacity .25s, transform .25s"; t.style.opacity = 0; t.style.transform = "scale(.9)";
-      setTimeout(() => { const pane = box.closest(".pane") || document; const cc = {id: box._card}; box.innerHTML = ""; (window.cards || []).length; P.redecorate && P.redecorate(box); }, 260); return; }
+    if (Date.now() - lpFired < 700) return; // the release of a long-press is not a tap // the release of the long-press itself
     P.ready.then(() => {
       if (t.dataset.xd !== undefined) { P.deck(t.closest(".pyqs")._link, +t.dataset.xd); return; }
       if (t.dataset.xall) { const L = t.closest(".pyqs")._link; P.open(L.direct.concat(L.related), "PYQs on this card"); }

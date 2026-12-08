@@ -6,7 +6,7 @@
   "use strict";
   const KEY = "cab.wx", OFF = "cab.wxoff", HYD = {lat: 17.385, lon: 78.4867, name: "Hyderabad"};
   const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let wx = null, cv, ctx, W = 0, H = 0, dpr = 1, t0 = performance.now(), raf = 0, drops = [], clouds = [], stars = [], flash = 0, last = 0;
+  let sky = null, shoot = null, nextShoot = 0, wx = null, cv, ctx, W = 0, H = 0, dpr = 1, t0 = performance.now(), raf = 0, drops = [], clouds = [], stars = [], flash = 0, last = 0;
   const get = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (_) { return null; } }, put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
   const off = () => !!get(OFF);
   const DESC = c => c === 0 ? "Clear" : c <= 2 ? "Partly cloudy" : c === 3 ? "Cloudy" : c <= 48 ? "Fog" : c <= 57 ? "Drizzle" : c <= 67 ? "Rain" : c <= 77 ? "Snow" : c <= 82 ? "Showers" : c <= 86 ? "Snow showers" : "Thunderstorm";
@@ -45,8 +45,21 @@
     drops = rainy ? Array.from({length: Math.round(40 + 110 * heavy)}, () => ({x: Math.random() * W, y: Math.random() * H, l: 10 + Math.random() * 18, v: 380 + Math.random() * 260 + 300 * heavy})) : [];
     const nc = wx ? Math.round((wx.cloud || 0) / 18) : 0;
     clouds = Array.from({length: nc}, () => ({x: Math.random() * W * 1.4 - W * .2, y: Math.random() * H * .7, r: 120 + Math.random() * 180, v: 4 + Math.random() * 8}));
-    stars = Array.from({length: 90}, () => ({x: Math.random() * W, y: Math.random() * H * .75, r: Math.random() * 1.5 + .5, p: Math.random() * 6.3}));
+    stars = Array.from({length: 70}, () => { const m = Math.pow(Math.random(), 3); // few bright, many faint (like a real sky)
+      const tint = [[200, 215, 255], [255, 255, 255], [255, 244, 225], [255, 220, 180]][Math.floor(Math.random() * 4)];
+      return {x: Math.random() * W, y: Math.random() * H * .8, m: m, r: .6 + m * 2.2, c: tint, p: Math.random() * 6.3, f: 1.5 + Math.random() * 3}; });
+    sky = null; shoot = null; nextShoot = performance.now() + 8000 + Math.random() * 15000;
   }
+  function bakeSky(Lt) { const o = document.createElement("canvas"); o.width = W; o.height = H; const g = o.getContext("2d");
+    const gr = g.createLinearGradient(0, 0, 0, H); if (Lt) { gr.addColorStop(0, "rgba(40,50,90,.28)"); gr.addColorStop(.6, "rgba(40,50,90,.06)"); gr.addColorStop(1, "rgba(40,50,90,0)"); }
+    else { gr.addColorStop(0, "#070b1d"); gr.addColorStop(.55, "#0d1020"); gr.addColorStop(1, "rgba(18,17,16,0)"); } g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    g.save(); g.translate(W * .5, H * .35); g.rotate(-.55); // Milky Way band: glow + dust of tiny stars
+    const band = g.createLinearGradient(0, -H * .14, 0, H * .14); band.addColorStop(0, "rgba(180,190,230,0)"); band.addColorStop(.5, Lt ? "rgba(60,70,120,.10)" : "rgba(180,190,230,.10)"); band.addColorStop(1, "rgba(180,190,230,0)");
+    g.fillStyle = band; g.fillRect(-W, -H * .14, W * 2, H * .28);
+    for (let i = 0; i < 900; i++) { const u = (Math.random() - .5) * W * 2, v = (Math.random() + Math.random() + Math.random() - 1.5) * H * .09, a = Math.random() * .5;
+      g.fillStyle = Lt ? `rgba(50,60,100,${a * .5})` : `rgba(235,240,255,${a})`; g.fillRect(u, v, Math.random() < .9 ? .7 : 1.2, Math.random() < .9 ? .7 : 1.2); }
+    g.restore(); for (let i = 0; i < 260; i++) { g.fillStyle = Lt ? `rgba(50,60,100,${Math.random() * .3})` : `rgba(255,255,255,${Math.random() * .45})`; g.fillRect(Math.random() * W, Math.random() * H * .85, .8, .8); } // faint background stars
+    return o; }
   const light = () => document.documentElement.dataset.theme === "light";
   const moonPhase = () => { const d = (Date.now() / 864e5 - 10957.7) % 29.530588853; return (d < 0 ? d + 29.53 : d) / 29.53; }; // 0 new … .5 full
   function sunProgress() { if (!wx || !wx.rise || !wx.set) return .5; const n = Date.now(), a = Date.parse(wx.rise), b = Date.parse(wx.set); return Math.max(0, Math.min(1, (n - a) / (b - a))); }
@@ -59,12 +72,28 @@
       const g = ctx.createRadialGradient(gx, gy, 10, gx, gy, Math.max(W, H) * .75); g.addColorStop(0, Lt ? "rgba(255,190,90,.55)" : "rgba(255,180,80,.45)"); g.addColorStop(1, "rgba(255,180,80,0)");
       ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
     }
-    if (!day && c <= 2) { // stars + real moon phase
-      stars.forEach(s => { ctx.globalAlpha = .55 + .45 * Math.sin(T * .8 + s.p); ctx.fillStyle = Lt ? "#5a5040" : "#fff6e0"; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 7); ctx.fill(); });
-      ctx.globalAlpha = .9; const mx = W * .74, my = H * .2, mr = 26, ph = moonPhase();
-      ctx.fillStyle = Lt ? "#6e6450" : "#f5ecd6"; ctx.beginPath(); ctx.arc(mx, my, mr, 0, 7); ctx.fill();
-      ctx.globalCompositeOperation = "destination-out"; const dx = ph <= .5 ? 4 * mr * ph : -4 * mr * (1 - ph); ctx.beginPath(); ctx.arc(mx + dx, my, mr, 0, 7); ctx.fill();
-      ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
+    if (!day && c <= 3) { // real night sky: deep gradient, Milky Way, scintillating stars, shooting stars, real moon phase
+      if (!sky) sky = bakeSky(Lt);
+      ctx.drawImage(sky, 0, 0, W, H);
+      const clear = c <= 1 ? 1 : c === 2 ? .6 : .25;
+      stars.forEach(s2 => { const tw = .55 + .3 * Math.sin(T * s2.f + s2.p) + .15 * Math.sin(T * s2.f * 3.7 + s2.p * 2); const a = Math.min(1, (.35 + s2.m) * tw) * clear;
+        const [r, g, b] = s2.c, R2 = s2.r * (1 + .15 * tw);
+        if (s2.m > .35) { const h = ctx.createRadialGradient(s2.x, s2.y, 0, s2.x, s2.y, R2 * 6); h.addColorStop(0, `rgba(${r},${g},${b},${a * .55})`); h.addColorStop(1, `rgba(${r},${g},${b},0)`); ctx.fillStyle = h; ctx.fillRect(s2.x - R2 * 6, s2.y - R2 * 6, R2 * 12, R2 * 12);
+          if (s2.m > .6) { ctx.strokeStyle = `rgba(${r},${g},${b},${a * .45})`; ctx.lineWidth = .6; ctx.beginPath(); ctx.moveTo(s2.x - R2 * 7, s2.y); ctx.lineTo(s2.x + R2 * 7, s2.y); ctx.moveTo(s2.x, s2.y - R2 * 7); ctx.lineTo(s2.x, s2.y + R2 * 7); ctx.stroke(); } }
+        ctx.fillStyle = `rgba(${r},${g},${b},${a})`; ctx.beginPath(); ctx.arc(s2.x, s2.y, R2, 0, 7); ctx.fill(); });
+      if (!RM && clear > .5) { if (!shoot && performance.now() > nextShoot) shoot = {x: W * (.2 + Math.random() * .7), y: H * (.05 + Math.random() * .3), vx: -(420 + Math.random() * 260), vy: 160 + Math.random() * 120, life: 1};
+        if (shoot) { const s3 = shoot, x2 = s3.x - s3.vx * .09, y2 = s3.y - s3.vy * .09, g = ctx.createLinearGradient(s3.x, s3.y, x2, y2);
+          g.addColorStop(0, `rgba(255,255,255,${s3.life})`); g.addColorStop(1, "rgba(255,255,255,0)"); ctx.strokeStyle = g; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(s3.x, s3.y); ctx.lineTo(x2, y2); ctx.stroke();
+          s3.x += s3.vx * dt; s3.y += s3.vy * dt; s3.life -= dt * 1.1; if (s3.life <= 0) { shoot = null; nextShoot = performance.now() + 15000 + Math.random() * 25000; } } }
+      const mx = W * .74, my = H * .2, mr = 26, ph = moonPhase(), lit = .5 - .5 * Math.cos(ph * 2 * Math.PI);
+      const mg = ctx.createRadialGradient(mx, my, mr, mx, my, mr * 5); mg.addColorStop(0, `rgba(255,248,225,${.22 * lit + .04})`); mg.addColorStop(1, "rgba(255,248,225,0)"); ctx.fillStyle = mg; ctx.fillRect(mx - mr * 5, my - mr * 5, mr * 10, mr * 10);
+      ctx.save(); ctx.beginPath(); ctx.arc(mx, my, mr, 0, 7); ctx.clip();
+      ctx.fillStyle = "rgba(70,72,90,.55)"; ctx.fillRect(mx - mr, my - mr, mr * 2, mr * 2); // earthshine on the dark side
+      ctx.fillStyle = "#f4ecd6"; ctx.beginPath(); // lit part: terminator ellipse
+      const k = Math.cos(ph * 2 * Math.PI) * mr, waxing = ph < .5;
+      ctx.ellipse(mx, my, mr, mr, 0, waxing ? -Math.PI / 2 : Math.PI / 2, waxing ? Math.PI / 2 : -Math.PI / 2); ctx.ellipse(mx, my, Math.abs(k), mr, 0, waxing ? Math.PI / 2 : -Math.PI / 2, waxing ? -Math.PI / 2 : Math.PI / 2, k > 0); ctx.fill();
+      ctx.fillStyle = "rgba(150,140,120,.18)"; [[-.3, -.2, .22], [.25, .1, .16], [-.05, .4, .12], [.35, -.35, .1]].forEach(([u, v, w2]) => { ctx.beginPath(); ctx.arc(mx + u * mr, my + v * mr, w2 * mr, 0, 7); ctx.fill(); }); // maria
+      ctx.restore();
     }
     clouds.forEach(k => { k.x += k.v * dt * (1 + (wx.wind || 0) / 20); if (k.x - k.r > W) k.x = -k.r * 1.5;
       const g = ctx.createRadialGradient(k.x, k.y, 0, k.x, k.y, k.r); g.addColorStop(0, Lt ? "rgba(90,85,75,.30)" : "rgba(210,205,195,.22)"); g.addColorStop(1, "rgba(0,0,0,0)"); ctx.fillStyle = g; ctx.fillRect(k.x - k.r, k.y - k.r, k.r * 2, k.r * 2); });
@@ -75,7 +104,7 @@
   }
   const quiet = () => document.hidden || off() || document.querySelector("#sheet.open,.xdk.open,#study.open,#lb.open") || (document.getElementById("pyqf") && document.getElementById("pyqf").style.display === "block");
   function loop(now) { raf = requestAnimationFrame(loop); if (now - (loop.p || 0) < 33) return; loop.p = now; // ~30 fps is enough for weather
-    const q = quiet(); cv.style.opacity = q ? 0 : (light() ? .2 : .24); if (q) return; draw(now); }
+    const q = quiet(); cv.style.opacity = q ? 0 : (wx && wx.day !== 1 && wx.code <= 3 ? (light() ? .7 : 1) : (light() ? .3 : .34)); if (q) return; draw(now); }
   /* the weather line under each page title */
   function chip() { if (!wx) return; const sub = document.querySelector("#app header.top .sub"); if (!sub || sub.querySelector(".wxl")) return;
     const s = document.createElement("span"); s.className = "wxl"; s.textContent = ` · ${Math.round(wx.temp)}° ${DESC(wx.code).toLowerCase()}${off() ? " · bg off" : ""}`; s.style.cursor = "pointer"; sub.appendChild(s);

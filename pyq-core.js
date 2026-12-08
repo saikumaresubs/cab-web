@@ -41,6 +41,7 @@
   let ID2I = null;
   P.link = function (c, nDirect, nRel) {
     nDirect = nDirect || 4; nRel = nRel || 12;
+    if (/^none$/i.test(String(c.links || '').trim())) return {direct: [], related: [], byYear: {}, checked: true};
     if (c.links && /FQ-/.test(c.links)) { // checked by the night writer + verifier (Cards column "links")
       if (!ID2I) { ID2I = {}; P.D.forEach((d, i) => ID2I[d.id] = i); }
       const veto = vetoOf(c.id), pick = k => ((String(c.links).match(new RegExp(k + ":([^|]*)")) || [0, ""])[1].match(/FQ-\d{4}-\d{3}/g) || []).filter(id => ID2I[id] != null && veto.indexOf(id) < 0).map(id => ID2I[id]);
@@ -258,7 +259,7 @@
         if (best < 0 && L.byYear[y] != null) best = L.byYear[y];
         if (best >= 0) sp.dataset.xi = best; });
       const box = pane.querySelector(".pyqs[data-card]"); if (!box) return;
-      if (!L.direct.length) { box.innerHTML = '<div class="lab2">No PYQ closely matches this news yet</div>'; return; }
+      if (!L.direct.length) { box.innerHTML = '<div class="lab2">' + (L.checked ? "No past UPSC question on this topic (checked)" : "No PYQ closely matches this news yet") + '</div>'; return; }
       const chip = (i, cls, n) => `<button class="pchip ${cls}" data-xd="${n}" data-q="${P.D[i].id}"><b>${P.D[i].y}</b>${esc(P.gist(i))}</button>`;
       box.innerHTML = `<div class="lab2">CLOSEST PYQs${L.checked ? " · checked" : ""} · tap to attempt</div><div class="chips2">${L.direct.map((i, n) => chip(i, "d", n)).join("")}</div>` +
         (L.related.length ? `<div class="lab2">RELATED PYQs</div><div class="chips2">${L.related.map((i, n) => chip(i, "", L.direct.length + n)).join("")}</div>` : "") +

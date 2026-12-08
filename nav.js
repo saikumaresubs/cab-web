@@ -111,7 +111,7 @@
     const edgeScroll = () => { const H = innerHeight, zone = 90, top = cy < zone ? -(zone - cy) : 0, bot = cy > H - 115 ? (cy - (H - 115)) * 1.4 : 0, d = (top + bot) * .35;
       if (d) { const u = under(); if (u.inFrame) u.e.contentWindow.postMessage({cabPtr: {x: cx, y: cy, dy: d}}, "*"); else { const sc = u.e && scroller(u.e); sc ? sc.scrollBy(0, d) : scrollBy(0, d); } mark(); }
       scrollRaf = requestAnimationFrame(edgeScroll); };
-    const start = () => { hold = true; cb.classList.add("hold"); cx = innerWidth / 2; cy = innerHeight - 170; place(); cur2.classList.add("on"); mark(); if (navigator.vibrate) try { navigator.vibrate(12); } catch (_) {} scrollRaf = requestAnimationFrame(edgeScroll); };
+    const start = () => { hold = true; cb.classList.add("hold"); cx = innerWidth * .78; cy = innerHeight - 170; place(); cur2.classList.add("on"); mark(); if (navigator.vibrate) try { navigator.vibrate(12); } catch (_) {} scrollRaf = requestAnimationFrame(edgeScroll); };
     cb.addEventListener("pointerdown", e => { e.stopPropagation(); pid = e.pointerId; try { cb.setPointerCapture(pid); } catch (_) {} t0 = Date.now(); hold = false; travel = 0; sx = lx = e.clientX; sy = ly = e.clientY; holdT = setTimeout(start, 250); });
     cb.addEventListener("pointermove", e => { if (pid !== e.pointerId) return; e.stopPropagation(); const dx = e.clientX - lx, dy = e.clientY - ly; lx = e.clientX; ly = e.clientY;
       if (!hold) { if (Math.hypot(e.clientX - sx, e.clientY - sy) > 8) { clearTimeout(holdT); start(); } else return; }

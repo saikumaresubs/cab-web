@@ -46,17 +46,17 @@
     const nc = wx ? Math.round((wx.cloud || 0) / 18) : 0;
     clouds = Array.from({length: nc}, () => ({x: Math.random() * W * 1.4 - W * .2, y: Math.random() * H * .7, r: 120 + Math.random() * 180, v: 4 + Math.random() * 8}));
     stars = Array.from({length: 70}, () => { const m = Math.pow(Math.random(), 3); // few bright, many faint (like a real sky)
-      const tint = [[200, 215, 255], [255, 255, 255], [255, 244, 225], [255, 220, 180]][Math.floor(Math.random() * 4)];
-      return {x: Math.random() * W, y: Math.random() * H * .8, m: m, r: .6 + m * 2, c: tint, p: Math.random() * 6.3, f: .6 + Math.random() * 1.2}; });
+      const tint = [[225, 233, 255], [255, 255, 255], [255, 255, 255], [255, 247, 234], [255, 236, 214]][Math.floor(Math.random() * 5)];
+      return {x: Math.random() * W, y: Math.random() * H * .8, m: m, r: .5 + m * 1.5, c: tint, p: Math.random() * 6.3, f: .6 + Math.random() * 1.2}; });
     sky = null; shoot = null; nextShoot = performance.now() + 30000 + Math.random() * 40000;
   }
   function bakeSky(Lt) { const o = document.createElement("canvas"); o.width = W; o.height = H; const g = o.getContext("2d");
     const gr = g.createLinearGradient(0, 0, 0, H); if (Lt) { gr.addColorStop(0, "rgba(40,50,90,.28)"); gr.addColorStop(.6, "rgba(40,50,90,.06)"); gr.addColorStop(1, "rgba(40,50,90,0)"); }
-    else { gr.addColorStop(0, "#020203"); gr.addColorStop(.55, "#060607"); gr.addColorStop(1, "rgba(18,17,16,0)"); } g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    else { gr.addColorStop(0, "#000"); gr.addColorStop(.6, "#000"); gr.addColorStop(1, "rgba(18,17,16,0)"); } g.fillStyle = gr; g.fillRect(0, 0, W, H);
     g.save(); g.translate(W * .5, H * .35); g.rotate(-.55); // Milky Way band: glow + dust of tiny stars
-    const band = g.createLinearGradient(0, -H * .14, 0, H * .14); band.addColorStop(0, "rgba(180,190,230,0)"); band.addColorStop(.5, Lt ? "rgba(60,60,70,.08)" : "rgba(215,212,205,.07)"); band.addColorStop(1, "rgba(180,190,230,0)");
+    const band = g.createLinearGradient(0, -H * .14, 0, H * .14); band.addColorStop(0, "rgba(180,190,230,0)"); band.addColorStop(.5, Lt ? "rgba(60,60,70,.03)" : "rgba(215,212,205,.025)"); band.addColorStop(1, "rgba(180,190,230,0)");
     g.fillStyle = band; g.fillRect(-W, -H * .14, W * 2, H * .28);
-    for (let i = 0; i < 900; i++) { const u = (Math.random() - .5) * W * 2, v = (Math.random() + Math.random() + Math.random() - 1.5) * H * .09, a = Math.random() * .5;
+    for (let i = 0; i < 900; i++) { const u = (Math.random() - .5) * W * 2, v = (Math.random() + Math.random() + Math.random() - 1.5) * H * .09, a = Math.random() * .35;
       g.fillStyle = Lt ? `rgba(50,60,100,${a * .5})` : `rgba(240,238,232,${a})`; g.fillRect(u, v, Math.random() < .9 ? .7 : 1.2, Math.random() < .9 ? .7 : 1.2); }
     g.restore(); for (let i = 0; i < 260; i++) { g.fillStyle = Lt ? `rgba(50,60,100,${Math.random() * .3})` : `rgba(255,255,255,${Math.random() * .45})`; g.fillRect(Math.random() * W, Math.random() * H * .85, .8, .8); } // faint background stars
     return o; }
@@ -78,21 +78,22 @@
       const clear = c <= 1 ? 1 : c === 2 ? .6 : .25;
       stars.forEach(s2 => { const tw = .88 + .12 * Math.sin(T * s2.f * .35 + s2.p); const a = Math.min(1, (.35 + s2.m) * tw) * clear;
         const [r, g, b] = s2.c, R2 = s2.r;
-        if (s2.m > .35) { const h = ctx.createRadialGradient(s2.x, s2.y, 0, s2.x, s2.y, R2 * 6); h.addColorStop(0, `rgba(${r},${g},${b},${a * .55})`); h.addColorStop(1, `rgba(${r},${g},${b},0)`); ctx.fillStyle = h; ctx.fillRect(s2.x - R2 * 6, s2.y - R2 * 6, R2 * 12, R2 * 12);
-          if (s2.m > .6) { ctx.strokeStyle = `rgba(${r},${g},${b},${a * .25})`; ctx.lineWidth = .5; ctx.beginPath(); ctx.moveTo(s2.x - R2 * 7, s2.y); ctx.lineTo(s2.x + R2 * 7, s2.y); ctx.moveTo(s2.x, s2.y - R2 * 7); ctx.lineTo(s2.x, s2.y + R2 * 7); ctx.stroke(); } }
+        if (s2.m > .5) { const h = ctx.createRadialGradient(s2.x, s2.y, 0, s2.x, s2.y, R2 * 2.6); h.addColorStop(0, `rgba(${r},${g},${b},${a * .3})`); h.addColorStop(1, `rgba(${r},${g},${b},0)`); ctx.fillStyle = h; ctx.fillRect(s2.x - R2 * 2.6, s2.y - R2 * 2.6, R2 * 5.2, R2 * 5.2); }
         ctx.fillStyle = `rgba(${r},${g},${b},${a})`; ctx.beginPath(); ctx.arc(s2.x, s2.y, R2, 0, 7); ctx.fill(); });
       if (!RM && clear > .5) { if (!shoot && performance.now() > nextShoot) shoot = {x: W * (.2 + Math.random() * .7), y: H * (.05 + Math.random() * .3), vx: -(420 + Math.random() * 260), vy: 160 + Math.random() * 120, life: 1};
         if (shoot) { const s3 = shoot, x2 = s3.x - s3.vx * .09, y2 = s3.y - s3.vy * .09, g = ctx.createLinearGradient(s3.x, s3.y, x2, y2);
           g.addColorStop(0, `rgba(255,255,255,${s3.life})`); g.addColorStop(1, "rgba(255,255,255,0)"); ctx.strokeStyle = g; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(s3.x, s3.y); ctx.lineTo(x2, y2); ctx.stroke();
           s3.x += s3.vx * dt; s3.y += s3.vy * dt; s3.life -= dt * 1.1; if (s3.life <= 0) { shoot = null; nextShoot = performance.now() + 60000 + Math.random() * 60000; } } }
-      const mx = W * .74, my = H * .2, mr = 26, ph = moonPhase(), lit = .5 - .5 * Math.cos(ph * 2 * Math.PI);
-      const mg = ctx.createRadialGradient(mx, my, mr, mx, my, mr * 5); mg.addColorStop(0, `rgba(255,248,225,${.22 * lit + .04})`); mg.addColorStop(1, "rgba(255,248,225,0)"); ctx.fillStyle = mg; ctx.fillRect(mx - mr * 5, my - mr * 5, mr * 10, mr * 10);
+      const hd = document.querySelector("#app header.top"), h1 = hd && hd.querySelector("h1"), hb = hd && hd.querySelector(".hbtns");
+      let mx = W * .6, my = H * .1; if (h1 && hb) { const a1 = h1.getBoundingClientRect(), b1 = hb.getBoundingClientRect(); mx = (a1.right + b1.left) / 2; my = a1.top + a1.height * .55; }
+      const mr = 20, ph = moonPhase(), lit = .5 - .5 * Math.cos(ph * 2 * Math.PI);
+      const mg = ctx.createRadialGradient(mx, my, mr, mx, my, mr * 2.4); mg.addColorStop(0, `rgba(255,250,235,${.1 * lit + .02})`); mg.addColorStop(1, "rgba(255,248,225,0)"); ctx.fillStyle = mg; ctx.fillRect(mx - mr * 2.4, my - mr * 2.4, mr * 4.8, mr * 4.8);
       ctx.save(); ctx.beginPath(); ctx.arc(mx, my, mr, 0, 7); ctx.clip();
-      ctx.fillStyle = "rgba(70,72,90,.55)"; ctx.fillRect(mx - mr, my - mr, mr * 2, mr * 2); // earthshine on the dark side
-      ctx.fillStyle = "#f4ecd6"; ctx.beginPath(); // lit part: terminator ellipse
+      ctx.fillStyle = "rgba(48,47,44,.6)"; ctx.fillRect(mx - mr, my - mr, mr * 2, mr * 2); // earthshine on the dark side
+      ctx.fillStyle = "#e9e6df"; ctx.beginPath(); // lit part (natural grey-white): terminator ellipse
       const k = Math.cos(ph * 2 * Math.PI) * mr, waxing = ph < .5;
       ctx.ellipse(mx, my, mr, mr, 0, waxing ? -Math.PI / 2 : Math.PI / 2, waxing ? Math.PI / 2 : -Math.PI / 2); ctx.ellipse(mx, my, Math.abs(k), mr, 0, waxing ? Math.PI / 2 : -Math.PI / 2, waxing ? -Math.PI / 2 : Math.PI / 2, k > 0); ctx.fill();
-      ctx.fillStyle = "rgba(150,140,120,.18)"; [[-.3, -.2, .22], [.25, .1, .16], [-.05, .4, .12], [.35, -.35, .1]].forEach(([u, v, w2]) => { ctx.beginPath(); ctx.arc(mx + u * mr, my + v * mr, w2 * mr, 0, 7); ctx.fill(); }); // maria
+      ctx.fillStyle = "rgba(120,118,112,.22)"; [[-.3, -.2, .22], [.25, .1, .16], [-.05, .4, .12], [.35, -.35, .1]].forEach(([u, v, w2]) => { ctx.beginPath(); ctx.arc(mx + u * mr, my + v * mr, w2 * mr, 0, 7); ctx.fill(); }); // maria
       ctx.restore();
     }
     clouds.forEach(k => { k.x += k.v * dt * (1 + (wx.wind || 0) / 20); if (k.x - k.r > W) k.x = -k.r * 1.5;

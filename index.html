@@ -141,7 +141,7 @@ ul.t li{padding-right:34px}
 b{font-weight:700}
 .pyq{color:var(--t2)}
 .srcbtn{display:block;text-align:center;margin-top:26px;padding:12px;border:1px solid var(--line);border-radius:24px;color:var(--amber);text-decoration:none}
-.qa{margin-top:14px;font-size:12px;color:var(--t3)}
+.qa{margin-top:14px;font-size:12px;color:var(--t3)}.qa.vf{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--green)}
 /* study */
 .study{position:fixed;inset:0;background:var(--bg);z-index:20;display:none;flex-direction:column}
 .study.open{display:flex}
@@ -711,7 +711,7 @@ function paneInner(c,ni){
    ${c.depth_traps?`<div class="sec">DEEPER TRAPS</div>${trapsHTML(c.depth_traps)}`:""}
    <div class="sec" style="color:var(--grey)">PYQ</div>${c.pyq?`<div class="pyq">${md(c.pyq)}</div>`:""}<div class="pyqs" data-card="${esc(c.id)}"></div>
    ${c.url?`<a class="srcbtn" href="${esc(c.url)}" target="_blank" rel="noopener">${I.link} Source: ${esc(c.source||"open")}</a>`:""}
-   ${c.qa&&!/UNVERIFIED/.test(c.qa)?`<div class="qa">✓ Verified</div>`:""}`;
+   ${c.qa&&!/UNVERIFIED/.test(c.qa)?`<div class="qa vf"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6"/></svg>Verified</div>`:""}`;
 }
 function posHTML(c,ni){
   const same=nav.ids.filter(id=>{ const x=cards.find(y=>y.id===id); return x&&x._s.name===c._s.name; }), k=same.indexOf(c.id)+1;

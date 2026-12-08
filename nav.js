@@ -17,10 +17,9 @@
   nav.tabs .row button{flex:1;min-width:0!important;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:none;border:0;padding:0;
     color:var(--inkfg);font:600 11px/1 var(--sans);letter-spacing:.02em;-webkit-tap-highlight-color:transparent}
   nav.tabs .row button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;will-change:transform}
-  nav.tabs .cslot{flex:0 0 62px;padding-right:6px;display:grid;place-items:center}
-  nav.tabs .cb{width:48px;height:48px;border-radius:16px;border:0;background:var(--amber);color:#1b1407;display:grid;place-items:center;box-shadow:0 4px 14px rgba(232,163,61,.35);transition:transform .25s cubic-bezier(.34,1.56,.64,1),border-radius .3s}
-  nav.tabs .cb svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
-  nav.tabs .cb.hold{transform:scale(1.12);border-radius:24px}
+  .cb{position:fixed;right:14px;top:62%;z-index:50;width:52px;height:52px;border-radius:50%;border:0;background:var(--amber);color:#1b1407;display:grid;place-items:center;box-shadow:0 6px 18px rgba(0,0,0,.25),0 2px 8px rgba(232,163,61,.35);opacity:.92;touch-action:none;transition:transform .25s cubic-bezier(.34,1.56,.64,1),opacity .2s}
+  .cb svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+  .cb.hold{transform:scale(1.12);opacity:1}
   .cpad{position:fixed;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;z-index:99;pointer-events:none;border:2.5px solid var(--amber);background:rgba(232,163,61,.18);box-shadow:0 0 0 6px rgba(232,163,61,.12);opacity:0;transition:opacity .15s,width .12s,height .12s,margin .12s;will-change:transform}
   .cpad.on{opacity:1}.cpad.wait{animation:cpw 1.2s ease-in-out infinite}@keyframes cpw{50%{box-shadow:0 0 0 12px rgba(232,163,61,.08)}}.cpad.press{width:22px;height:22px;margin:-11px 0 0 -11px;background:rgba(232,163,61,.45)}
   .cpad-hl{outline:2px solid var(--amber)!important;outline-offset:2px;border-radius:8px}
@@ -36,8 +35,9 @@
   function build(nav, list) {
     el = nav; items = list;
     const half = Math.ceil(list.length / 2), tb = ([k, l, ic]) => `<button data-tab="${k}" aria-label="${l}">${ic}<span>${l}</span></button>`;
-    nav.innerHTML = `<div class="drop"><i><b></b></i></div><div class="row">${list.map(tb).join("")}<div class="cslot"><button class="cb" aria-label="Continue (hold for one-hand pointer)"><svg viewBox="0 0 24 24"><path d="M9 6l7 6-7 6" /></svg></button></div></div>`;
-    bindCentre(nav.querySelector(".cb"));
+    nav.innerHTML = `<div class="drop"><i><b></b></i></div><div class="row">${list.map(tb).join("")}</div>`;
+    if (!document.querySelector(".cb")) { const cb = document.createElement("button"); cb.className = "cb"; cb.setAttribute("aria-label", "Continue (hold for one-hand pointer)");
+      cb.innerHTML = '<svg viewBox="0 0 24 24"><path d="M9 6l7 6-7 6" /></svg>'; document.body.appendChild(cb); bindCentre(cb); }
     drop = nav.querySelector(".drop"); bar = drop.querySelector("b"); btns = [...nav.querySelectorAll(".row button[data-tab]")]; bind();
   }
   const slot = i => { const r = el.getBoundingClientRect(), q = btns[i].getBoundingClientRect(), pad = 6; return [q.left - r.left + pad, q.right - r.left - pad]; };
@@ -111,7 +111,7 @@
     const edgeScroll = () => { const H = innerHeight, zone = 90, top = cy < zone ? -(zone - cy) : 0, bot = cy > H - 115 ? (cy - (H - 115)) * 1.4 : 0, d = (top + bot) * .35;
       if (d) { const u = under(); if (u.inFrame) u.e.contentWindow.postMessage({cabPtr: {x: cx, y: cy, dy: d}}, "*"); else { const sc = u.e && scroller(u.e); sc ? sc.scrollBy(0, d) : scrollBy(0, d); } mark(); }
       scrollRaf = requestAnimationFrame(edgeScroll); };
-    const start = () => { hold = true; cb.classList.add("hold"); cx = innerWidth * .78; cy = innerHeight - 170; place(); cur2.classList.add("on"); mark(); if (navigator.vibrate) try { navigator.vibrate(12); } catch (_) {} scrollRaf = requestAnimationFrame(edgeScroll); };
+    const start = () => { hold = true; cb.classList.add("hold"); { const b = cb.getBoundingClientRect(); cx = b.left - 40; cy = b.top + b.height / 2; } place(); cur2.classList.add("on"); mark(); if (navigator.vibrate) try { navigator.vibrate(12); } catch (_) {} scrollRaf = requestAnimationFrame(edgeScroll); };
     cb.addEventListener("pointerdown", e => { e.stopPropagation(); pid = e.pointerId; try { cb.setPointerCapture(pid); } catch (_) {} t0 = Date.now(); hold = false; travel = 0; sx = lx = e.clientX; sy = ly = e.clientY; holdT = setTimeout(start, 250); });
     cb.addEventListener("pointermove", e => { if (pid !== e.pointerId) return; e.stopPropagation(); const dx = e.clientX - lx, dy = e.clientY - ly; lx = e.clientX; ly = e.clientY;
       if (!hold) { if (Math.hypot(e.clientX - sx, e.clientY - sy) > 8) { clearTimeout(holdT); start(); } else return; }

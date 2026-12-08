@@ -242,6 +242,7 @@ b{font-weight:700}
 <div class="edge L" id="edgeL"></div><div class="edge R" id="edgeR"></div>
 
 <script src="pyq-core.js"></script>
+<script src="nav.js"></script>
 <script>
 const VERSION = "Web v2.2 · 5 Dec 2026";
 const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRPeCfDIRUCQaHNgzPtf1_DamnWkda34CKP63hmw4eXcZrLI2Zk2EjlVk2tIvC1KpO6YGWOahGGgQFV/pub?gid=1757907501&single=true&output=csv";
@@ -333,6 +334,7 @@ function fmtDate(d){ const m=String(d||"").match(/(\d{4})-(\d{2})-(\d{2})/); if(
 
 /* ---------- icons ---------- */
 const I = {
+  pyq:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M9.5 9.2a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.4v.4"/><circle cx="12" cy="16.6" r=".6" fill="currentColor"/></svg>',
   refresh:'<svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>',
   today:'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><rect x="7" y="13" width="4" height="4" rx=".5"/></svg>',
   bank:'<svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>',
@@ -354,7 +356,7 @@ const I = {
 };
 
 /* ---------- state ---------- */
-let cards = [], tab = "today", err = "", loading = false, cachedAt = store.get("cab.cachedAt","");
+let cards = [], tab = (["today","bank","saved"].indexOf(new URLSearchParams(location.search).get("tab"))>=0 ? new URLSearchParams(location.search).get("tab") : "today"), err = "", loading = false, cachedAt = store.get("cab.cachedAt","");
 let bank = {q:"",date:"All",subject:"All",prio:"All"};
 const collapsed = {};
 
@@ -692,7 +694,8 @@ function render(){
   app.innerHTML = tab==="today"?viewToday():tab==="bank"?viewBank():viewSaved();
   app.querySelectorAll(".vthumb[data-vt]").forEach(fillThumb);
   window.scrollTo(0,y);
-  document.getElementById("tabs").innerHTML = [["today","Today",I.today],["bank","Bank",I.bank],["saved","Saved",I.saved],["pyq","PYQ",I.bank]].map(([k,l,ic])=>`<button class="${tab===k?"sel":""}" data-tab="${k}">${ic}<span>${l}</span><span class="pip"></span></button>`).join("");
+  { const {list:tl}=todayList(); NAV.render(document.getElementById("tabs"),[["today","Today",I.today],["bank","Bank",I.bank],["saved","Saved",I.saved],["pyq","PYQ",I.pyq||I.bank]],tab);
+    NAV.progress({today:[tl.filter(c=>revised.has(c.id)).length,tl.length],pyq:[NAV.pyqWeek(),70],saved:[0,0],bank:[0,0]}); }
   const q=document.getElementById("q"); if(q){ q.oninput=e=>{ bank.q=e.target.value; const pos=e.target.selectionStart; render(); const n=document.getElementById("q"); n.focus(); n.setSelectionRange(pos,pos); }; }
 }
 
@@ -952,7 +955,7 @@ document.addEventListener("click", e=>{
   const t = e.target.closest("[data-tab],[data-save],[data-done],[data-open],[data-coll],[data-refresh],[data-f],[data-study],[data-sclose],[data-reveal],[data-again],[data-got],[data-undo],[data-mode],[data-lb],[data-dd],[data-calm],[data-go]");
   if (!t) return;
   const d=t.dataset;
-  if (d.tab==="pyq"){ location.href="pyq.html"; return; }
+  if (d.tab==="pyq"){ NAV.go("pyq",()=>{ location.href="pyq.html"; }); return; }
   if (d.tab){ closePop(); tab=d.tab; window.scrollTo(0,0); render(); return; }
   if (d.save!==undefined){ e.stopPropagation(); saved.has(d.save)?saved.delete(d.save):saved.add(d.save); persist(); refreshOpen(d.save); return; }
   if (d.done!==undefined){ e.stopPropagation(); revised.has(d.done)?revised.delete(d.done):(revised.add(d.done),again.delete(d.done)); persist(); refreshOpen(d.done); return; }

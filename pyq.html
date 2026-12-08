@@ -21,7 +21,7 @@ h1{font-family:var(--serif);font-size:22px;margin:0;flex:1}
 .chips::-webkit-scrollbar{display:none}
 .chip{white-space:nowrap;border:.5px solid var(--line);border-radius:16px;padding:5px 11px;font-size:13px;color:var(--t2);background:var(--card)}
 .chip.on{background:var(--amberbg);border-color:var(--amber);color:var(--amber)}
-main{padding:12px 16px 90px;max-width:760px;margin:0 auto}
+main{padding:12px 16px 110px;max-width:760px;margin:0 auto}
 .hint{color:var(--t3);font-size:13px;margin:2px 0 12px}
 .subj{display:flex;justify-content:space-between;align-items:center;background:var(--card);border:.5px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:10px;width:100%;text-align:left}
 .subj b{font-family:var(--serif);font-size:18px;font-weight:600}
@@ -61,6 +61,7 @@ mark{background:var(--amberbg);color:var(--amber);border-radius:3px;padding:0 1p
 .dk{display:flex;align-items:baseline;gap:10px;margin-bottom:8px}.dkt{font-family:var(--serif);font-size:16px;color:var(--t2);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dnav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-between;align-items:center;padding:10px 18px calc(10px + env(safe-area-inset-bottom));background:var(--bg);border-top:.5px solid var(--line);z-index:6}.dnav button{color:var(--amber);font-size:16px;padding:6px 10px}.dnav button[disabled]{color:var(--t3)}.dnav span{color:var(--t2);font-size:14px}
 .lnk{color:var(--amber);font-size:13px}.hotb{border-color:var(--amber)}
+nav.tabs svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .empty{color:var(--t2);text-align:center;padding:40px 10px}
 </style></head><body>
 <header>
@@ -68,8 +69,10 @@ mark{background:var(--amberbg);color:var(--amber);border-radius:3px;padding:0 1p
  <div class="sb"><input id="q" type="search" placeholder="Search: coal auction, 2023 tiger, CPI, Article 21, -wrong…" autocomplete="off"></div>
  <div class="chips" id="chips"></div>
 </header>
+<nav class="tabs" id="tabs"></nav>
 <main id="m"><p class="empty">Loading 1,400 questions…</p></main>
 <script src="pyq-core.js"></script>
+<script src="nav.js"></script>
 <script>
 "use strict";
 const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -189,11 +192,18 @@ const snap=()=>({s:view.s,t:view.t,hot:view.hot,f:view.f,deck:DECK?Object.assign
 function push(){STK.push(snap());try{history.pushState({pyq:STK.length},"")}catch(e){}}
 addEventListener("popstate",()=>{const p=STK.pop();if(!p)return;view.s=p.s;view.t=p.t;view.hot=p.hot;view.f=p.f;DECK=p.deck;render();requestAnimationFrame(()=>scrollTo(0,p.y))});
 const back=()=>{if(STK.length)history.back();else{DECK=null;view.hot=0;view.s=null;render()}};
+
+/* shared living tab bar: PYQ selected; other tabs glide then return to the app */
+const TI={today:'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><rect x="7" y="13" width="4" height="4" rx=".5"/></svg>',bank:'<svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>',saved:'<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg>',pyq:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M9.5 9.2a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.4v.4"/><circle cx="12" cy="16.6" r=".6" fill="currentColor"/></svg>'};
+const TABS=[["today","Today",TI.today],["bank","Bank",TI.bank],["saved","Saved",TI.saved],["pyq","PYQ",TI.pyq]];
+function navPaint(){const n=$("#tabs");n.style.display=DECK?"none":"";NAV.render(n,TABS,"pyq");NAV.progress({pyq:[NAV.pyqWeek(),70]})}
+document.addEventListener("click",e=>{const b=e.target.closest("#tabs [data-tab]");if(!b)return;e.stopPropagation();const k=b.dataset.tab;if(k==="pyq"){DECK=null;view.s=null;view.t=null;view.hot=0;$("#q").value="";render();scrollTo(0,0);return}NAV.go(k,()=>{location.href="./?tab="+k})},true);
 let DECK=null; // {ids,k,title,back:"topic"|"search"|"hot"}
 function deck(ids,k,title,back){push();DECK={ids,k:k||0,title,back};render();scrollTo(0,0)}
 function hotList(){const h={},n={};D.forEach((d,i)=>{const c=newsFor(i).filter(recent).length;n[d.s+"|"+d.t]=(n[d.s+"|"+d.t]||0)+1;if(c)h[d.s+"|"+d.t]=(h[d.s+"|"+d.t]||0)+1});
   return Object.keys(h).map(k=>({k,s:k.split("|")[0],t:k.split("|")[1],q:n[k],hot:h[k],score:n[k]*(1+h[k])})).sort((a,b)=>b.score-a.score)}
-function render(){
+function render(){ renderMain(); navPaint(); }
+function renderMain(){
   chips(); const q=$("#q").value.trim(), m=$("#m");
   if(DECK){const {ids,k,title}=DECK, i=ids[k];
     $("#cnt").textContent=(k+1)+" / "+ids.length;
@@ -232,7 +242,7 @@ document.addEventListener("click",e=>{const t=e.target.closest("button");if(!t)r
   if(d.rv){const c=$("#c"+d.rv);c.classList.toggle("rev");const x=D[+d.rv];c.querySelectorAll(".opt")[x.a]?.classList.toggle("ok",c.classList.contains("rev"));t.textContent=c.classList.contains("rev")?"Hide answer":"Show answer";return}
   if(d.o){const[i,k]=d.o.split(":").map(Number),c=$("#c"+i),x=D[i];c.classList.add("rev");c.querySelectorAll(".opt").forEach((b,j)=>{b.classList.toggle("ok",j===x.a);b.classList.toggle("bad",j===k&&k!==x.a)});c.querySelector("[data-rv]").textContent="Hide answer";return}
   if(d.bm){const x=D[+d.bm];BM[x.id]?delete BM[x.id]:BM[x.id]=1;SV("pyq_bm",BM);t.classList.toggle("on");t.textContent=BM[x.id]?"★":"☆";return}
-  if(d.dn){const x=D[+d.dn];DONE[x.id]?delete DONE[x.id]:DONE[x.id]=1;SV("pyq_done",DONE);t.classList.toggle("on");t.textContent=DONE[x.id]?"✓ Done":"Mark done";return}
+  if(d.dn){const x=D[+d.dn];DONE[x.id]?delete DONE[x.id]:DONE[x.id]=Date.now();SV("pyq_done",DONE);t.classList.toggle("on");t.textContent=DONE[x.id]?"✓ Done":"Mark done";return}
 });
 let tm;$("#q").addEventListener("input",()=>{clearTimeout(tm);tm=setTimeout(()=>{shown=PAGE;DECK=null;view.hot=0;render()},180)});
 fetch("data/pyq/all.json").then(r=>r.json()).then(j=>{D=j;build();if(CA.length)PYQ.ready.then(()=>{NEWS=1;render()});const u=new URLSearchParams(location.search).get("q");if(u)$("#q").value=u;render()})

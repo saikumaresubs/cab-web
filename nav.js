@@ -97,13 +97,22 @@
   const TOP = window.parent === window;
   const BUSY = "button,a,input,textarea,select,label,summary,nav,[data-open],[data-tab],[data-xd],[data-xi],[data-q],[data-t],[data-s],[data-card],.row,.card,.chip,.topic,.subj,.opt,.xopt";
   const buzz = ms => { if (navigator.vibrate) try { navigator.vibrate(ms); } catch (_) {} };
-  function dbl(cb) { // calls cb(x,y) on a double-tap on empty space
-    let t0 = 0, x0 = 0, y0 = 0, mv = 0, last = null, id = null;
-    addEventListener("pointerdown", e => { if (!e.isPrimary) { id = null; return; } id = e.pointerId; t0 = Date.now(); x0 = e.clientX; y0 = e.clientY; mv = 0; }, true);
+  function dbl(cb) { // double-tap ANYWHERE → cb(x,y). A single tap's click is held ~0.24 s, then replayed on the same element.
+    const SKIP = "input,textarea,select,[contenteditable],nav";
+    let t0 = 0, x0 = 0, y0 = 0, mv = 0, id = null, tapAt = 0, held = null, timer = 0, first = null, second = false, eat = 0;
+    const replay = () => { timer = 0; const h = held; held = null; first = null; if (h && h.isConnected) { replaying = true; try { h.click(); } finally { replaying = false; } } };
+    let replaying = false;
+    addEventListener("pointerdown", e => { if (!e.isPrimary) { id = null; return; } id = e.pointerId; t0 = Date.now(); x0 = e.clientX; y0 = e.clientY; mv = 0;
+      second = !!(timer && first && Date.now() - first.t < 300 && Math.hypot(x0 - first.x, y0 - first.y) < 45); if (second) { clearTimeout(timer); timer = 0; } }, true);
     addEventListener("pointermove", e => { if (e.pointerId === id) mv = Math.max(mv, Math.hypot(e.clientX - x0, e.clientY - y0)); }, true);
     addEventListener("pointerup", e => { if (e.pointerId !== id) return; id = null;
-      if (mv > 10 || Date.now() - t0 > 300 || (e.target.closest && e.target.closest(BUSY)) || document.querySelector(".cpad.on")) { last = null; return; }
-      const n = Date.now(); if (last && n - last.t < 320 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 40) { last = null; cb(e.clientX, e.clientY); } else last = {t: n, x: e.clientX, y: e.clientY}; }, true);
+      const tap = mv <= 10 && Date.now() - t0 <= 300 && !(e.target.closest && e.target.closest(SKIP)) && !document.querySelector(".cpad.on");
+      if (second) { second = false; if (tap) { held = null; first = null; eat = Date.now() + 500; cb(e.clientX, e.clientY); } else replay(); return; }
+      if (tap) { tapAt = Date.now(); first = {t: tapAt, x: e.clientX, y: e.clientY}; } else first = null; }, true);
+    addEventListener("click", e => { if (replaying || !e.isTrusted) return;
+      if (Date.now() < eat) { e.preventDefault(); e.stopPropagation(); return; } // the second tap of a double-tap
+      if (!first || Date.now() - tapAt > 400 || (e.target.closest && e.target.closest(SKIP))) return;
+      e.preventDefault(); e.stopPropagation(); held = e.target; clearTimeout(timer); timer = setTimeout(replay, 240); }, true);
   }
   if (TOP) {
     let pad = null, cx = 0, cy = 0, scrollRaf = 0, idle = 0;

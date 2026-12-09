@@ -2,12 +2,36 @@ name: Archive (October backfill)
 on:
   push:
     branches: [october-backfill]
+    paths: [".github/workflows/archive.yml", "scripts/archive_fetch.py"]
 permissions:
   contents: write
 jobs:
-  run:
+  fetch:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["pib 2315500 2319700", "pib 2319700 2323900", "pib 2323900 2328100", "pib 2328100 2332300", "air", "dte"]
     steps:
       - uses: actions/checkout@v4
-      - run: python3 scripts/archive_probe.py
+      - run: python3 scripts/archive_fetch.py ${{ matrix.part }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: out-${{ strategy.job-index }}
+          path: out/
+  save:
+    needs: fetch
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: parts }
+      - run: |
+          mkdir -p data/archive/2026-10
+          cat parts/*/pib_*.jsonl > data/archive/2026-10/pib_raw.jsonl || true
+          cp parts/*/air.jsonl parts/*/dte.jsonl data/archive/2026-10/ || true
+          wc -l data/archive/2026-10/*
+          git config user.name "cab-bot"; git config user.email "noreply@github.com"
+          git add data/archive && git commit -m "October 2026 archive" && git push

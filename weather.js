@@ -6,7 +6,7 @@
   "use strict";
   const KEY = "cab.wx", OFF = "cab.wxoff", HYD = {lat: 17.385, lon: 78.4867, name: "Hyderabad"};
   const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let sunSprite = null, sky = null, shoot = null, nextShoot = 0, wx = null, cv, ctx, W = 0, H = 0, dpr = 1, t0 = performance.now(), raf = 0, drops = [], clouds = [], stars = [], flash = 0, last = 0;
+  let orb = null, sunSprite = null, sky = null, shoot = null, nextShoot = 0, wx = null, cv, ctx, W = 0, H = 0, dpr = 1, t0 = performance.now(), raf = 0, drops = [], clouds = [], stars = [], flash = 0, last = 0;
   const get = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (_) { return null; } }, put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
   const off = () => !!get(OFF);
   const DESC = c => c === 0 ? "Clear" : c <= 2 ? "Partly cloudy" : c === 3 ? "Cloudy" : c <= 48 ? "Fog" : c <= 57 ? "Drizzle" : c <= 67 ? "Rain" : c <= 77 ? "Snow" : c <= 82 ? "Showers" : c <= 86 ? "Snow showers" : "Thunderstorm";
@@ -63,9 +63,9 @@
   function bakeSun(col, vis, key) { // one-time render of a physically-styled sun (exp falloff approximated with many stops)
     const R = 260, o = document.createElement("canvas"); o.width = o.height = R * 2 * dpr; const g = o.getContext("2d"); g.scale(dpr, dpr);
     const bloom = g.createRadialGradient(R, R, 0, R, R, R);
-    for (let i = 0; i <= 24; i++) { const t = i / 24, a = Math.exp(-t * 5.5) * .55 * vis; bloom.addColorStop(t, `rgba(${col},${a.toFixed(4)})`); }
+    for (let i = 0; i <= 24; i++) { const t = i / 24, a = (Math.exp(-t * 5.5) - Math.exp(-5.5)) / (1 - Math.exp(-5.5)) * .55 * vis; bloom.addColorStop(t, `rgba(${col},${a.toFixed(4)})`); }
     g.fillStyle = bloom; g.fillRect(0, 0, R * 2, R * 2);
-    const glow = g.createRadialGradient(R, R, 0, R, R, 60); for (let i = 0; i <= 12; i++) { const t = i / 12; glow.addColorStop(t, `rgba(255,${Math.round(250 - 20 * t)},${Math.round(235 - 60 * t)},${(Math.exp(-t * 3.2) * .85 * vis).toFixed(4)})`); }
+    const glow = g.createRadialGradient(R, R, 0, R, R, 60); /* every layer ends at exactly 0 alpha: no visible edge */ for (let i = 0; i <= 12; i++) { const t = i / 12; glow.addColorStop(t, `rgba(255,${Math.round(250 - 20 * t)},${Math.round(235 - 60 * t)},${((Math.exp(-t * 3.2) - Math.exp(-3.2)) / (1 - Math.exp(-3.2)) * .85 * vis).toFixed(4)})`); }
     g.fillStyle = glow; g.fillRect(R - 60, R - 60, 120, 120);
     const disc = g.createRadialGradient(R, R, 0, R, R, 17); disc.addColorStop(0, `rgba(255,255,252,${vis})`); disc.addColorStop(.8, `rgba(255,252,240,${vis})`); disc.addColorStop(.92, `rgba(255,240,205,${.9 * vis})`); disc.addColorStop(1, `rgba(255,230,190,0)`);
     g.fillStyle = disc; g.beginPath(); g.arc(R, R, 17, 0, 7); g.fill();
@@ -87,6 +87,7 @@
       const col = [255, Math.round(236 - 70 * low), Math.round(170 - 110 * low)];
       // photographic sun: overexposed white core, smooth exponential bloom, faint atmospheric scatter, soft lens ghosts. No drawn rays.
       const key = col.join(",") + "|" + Math.round(vis * 20); if (!sunSprite || sunSprite.k !== key) sunSprite = bakeSun(col, vis, key);
+      orb = {x: sx, y: sy - (window.scrollY || 0)};
       const br = 1 + (RM ? 0 : .015 * Math.sin(T * .5)); const S = sunSprite.c, sz = S.width / dpr * br;
       ctx.drawImage(S, sx - sz / 2, sy - sz / 2, sz, sz);
       if (vis > .6 && !RM) { const cx2 = W / 2, cy2 = H * .55, dx = cx2 - sx, dy = cy2 - sy; // lens ghosts along the sun–centre line
@@ -107,6 +108,7 @@
           s3.x += s3.vx * dt; s3.y += s3.vy * dt; s3.life -= dt * 1.1; if (s3.life <= 0) { shoot = null; nextShoot = performance.now() + 60000 + Math.random() * 60000; } } }
       const hd = document.querySelector("#app header.top"), h1 = hd && hd.querySelector("h1"), hb = hd && hd.querySelector(".hbtns");
       let mx = W * .6, my = H * .1; if (h1 && hb) { const a1 = h1.getBoundingClientRect(), b1 = hb.getBoundingClientRect(); mx = (a1.right + b1.left) / 2; my = a1.top + (window.scrollY || 0) + a1.height * .55; }
+      orb = {x: mx, y: my - (window.scrollY || 0)};
       const mr = 20, ph = moonPhase(), lit = .5 - .5 * Math.cos(ph * 2 * Math.PI);
       const mg = ctx.createRadialGradient(mx, my, mr, mx, my, mr * 2.4); mg.addColorStop(0, `rgba(255,250,235,${.1 * lit + .02})`); mg.addColorStop(1, "rgba(255,248,225,0)"); ctx.fillStyle = mg; ctx.fillRect(mx - mr * 2.4, my - mr * 2.4, mr * 4.8, mr * 4.8);
       ctx.save(); ctx.beginPath(); ctx.arc(mx, my, mr, 0, 7); ctx.clip();
@@ -132,6 +134,9 @@
     const s = document.createElement("span"); s.className = "wxl"; s.textContent = ` · ${Math.round(wx.temp)}° ${DESC(wx.code).toLowerCase()}${off() ? " · bg off" : ""}`; s.style.cursor = "pointer"; sub.appendChild(s);
     let lp = 0; s.addEventListener("pointerdown", () => { lp = setTimeout(() => { lp = -1; put(OFF, !off()); if (navigator.vibrate) try { navigator.vibrate(10); } catch (_) {} s.remove(); chip(); }, 600); });
     s.addEventListener("pointerup", () => { if (lp === -1) return; clearTimeout(lp); const m = `${DESC(wx.code)} · ${Math.round(wx.temp)}°C · humidity ${wx.hum}% · wind ${Math.round(wx.wind)} km/h${wx.rain ? ` · rain ${wx.rain} mm` : ""}${wx.aqi != null ? ` · AQI ${wx.aqi}` : ""}`; (window.toast || alert)(m); }); }
+  document.addEventListener("click", e => { if (!orb || quiet() || e.target.closest("button,a,input,.row,.card")) return;
+    if (Math.hypot(e.clientX - orb.x, e.clientY - orb.y) > 44) return; const m = document.querySelector("[data-mode]"); if (m) { m.click(); if (navigator.vibrate) try { navigator.vibrate(8); } catch (_) {} } }, true);
+  const hideSw = document.createElement("style"); hideSw.textContent = "#app [data-mode]{display:none!important}"; document.head.appendChild(hideSw);
   async function start() { setup(); await load(); seed(); if (RM) { draw(performance.now()); cv.style.opacity = .22; } else raf = requestAnimationFrame(loop); chip();
     new MutationObserver(chip).observe(document.getElementById("app") || document.body, {childList: true, subtree: false});
     setInterval(async () => { await load(); seed(); chip(); }, 30 * 60e3); }

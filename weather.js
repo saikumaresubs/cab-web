@@ -6,7 +6,7 @@
   "use strict";
   const KEY = "cab.wx", OFF = "cab.wxoff", HYD = {lat: 17.385, lon: 78.4867, name: "Hyderabad"};
   const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let sky = null, shoot = null, nextShoot = 0, wx = null, cv, ctx, W = 0, H = 0, dpr = 1, t0 = performance.now(), raf = 0, drops = [], clouds = [], stars = [], flash = 0, last = 0;
+  let sunSprite = null, sky = null, shoot = null, nextShoot = 0, wx = null, cv, ctx, W = 0, H = 0, dpr = 1, t0 = performance.now(), raf = 0, drops = [], clouds = [], stars = [], flash = 0, last = 0;
   const get = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (_) { return null; } }, put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
   const off = () => !!get(OFF);
   const DESC = c => c === 0 ? "Clear" : c <= 2 ? "Partly cloudy" : c === 3 ? "Cloudy" : c <= 48 ? "Fog" : c <= 57 ? "Drizzle" : c <= 67 ? "Rain" : c <= 77 ? "Snow" : c <= 82 ? "Showers" : c <= 86 ? "Snow showers" : "Thunderstorm";
@@ -60,6 +60,16 @@
       g.fillStyle = Lt ? `rgba(50,60,100,${a * .5})` : `rgba(240,238,232,${a})`; g.fillRect(u, v, Math.random() < .9 ? .7 : 1.2, Math.random() < .9 ? .7 : 1.2); }
     g.restore(); for (let i = 0; i < 260; i++) { g.fillStyle = Lt ? `rgba(50,60,100,${Math.random() * .3})` : `rgba(255,255,255,${Math.random() * .45})`; g.fillRect(Math.random() * W, Math.random() * H * .85, .8, .8); } // faint background stars
     return o; }
+  function bakeSun(col, vis, key) { // one-time render of a physically-styled sun (exp falloff approximated with many stops)
+    const R = 260, o = document.createElement("canvas"); o.width = o.height = R * 2 * dpr; const g = o.getContext("2d"); g.scale(dpr, dpr);
+    const bloom = g.createRadialGradient(R, R, 0, R, R, R);
+    for (let i = 0; i <= 24; i++) { const t = i / 24, a = Math.exp(-t * 5.5) * .55 * vis; bloom.addColorStop(t, `rgba(${col},${a.toFixed(4)})`); }
+    g.fillStyle = bloom; g.fillRect(0, 0, R * 2, R * 2);
+    const glow = g.createRadialGradient(R, R, 0, R, R, 60); for (let i = 0; i <= 12; i++) { const t = i / 12; glow.addColorStop(t, `rgba(255,${Math.round(250 - 20 * t)},${Math.round(235 - 60 * t)},${(Math.exp(-t * 3.2) * .85 * vis).toFixed(4)})`); }
+    g.fillStyle = glow; g.fillRect(R - 60, R - 60, 120, 120);
+    const disc = g.createRadialGradient(R, R, 0, R, R, 17); disc.addColorStop(0, `rgba(255,255,252,${vis})`); disc.addColorStop(.8, `rgba(255,252,240,${vis})`); disc.addColorStop(.92, `rgba(255,240,205,${.9 * vis})`); disc.addColorStop(1, `rgba(255,230,190,0)`);
+    g.fillStyle = disc; g.beginPath(); g.arc(R, R, 17, 0, 7); g.fill();
+    return {c: o, k: key}; }
   const light = () => document.documentElement.dataset.theme === "light";
   const moonPhase = () => { const d = (Date.now() / 864e5 - 10957.7) % 29.530588853; return (d < 0 ? d + 29.53 : d) / 29.53; }; // 0 new … .5 full
   function sunProgress() { if (!wx || !wx.rise || !wx.set) return .5; const n = Date.now(), a = Date.parse(wx.rise), b = Date.parse(wx.set); return Math.max(0, Math.min(1, (n - a) / (b - a))); }
@@ -75,12 +85,13 @@
       const p = sunProgress(), low = 1 - Math.sin(Math.PI * p); // warmer & redder near sunrise/sunset
       const vis = c <= 1 ? 1 : c === 2 ? .8 : c === 3 ? .35 : c <= 48 ? .3 : .12; // how much cloud hides it
       const col = [255, Math.round(236 - 70 * low), Math.round(170 - 110 * low)];
-      const halo = ctx.createRadialGradient(sx, sy, 6, sx, sy, Math.max(W, H) * .55); halo.addColorStop(0, `rgba(${col},${.45 * vis})`); halo.addColorStop(.25, `rgba(${col},${.12 * vis})`); halo.addColorStop(1, `rgba(${col},0)`);
-      ctx.fillStyle = halo; ctx.fillRect(0, 0, W, H);
-      if (!RM && vis > .5) { ctx.save(); ctx.translate(sx, sy); ctx.rotate(T * .03); ctx.strokeStyle = `rgba(${col},${.16 * vis})`; ctx.lineWidth = 2; // slow, faint rays
-        for (let i = 0; i < 12; i++) { ctx.rotate(Math.PI / 6); ctx.beginPath(); ctx.moveTo(0, 30); ctx.lineTo(0, 30 + 26 + 10 * Math.sin(T * .6 + i)); ctx.stroke(); } ctx.restore(); }
-      const core = ctx.createRadialGradient(sx, sy, 0, sx, sy, 22); core.addColorStop(0, `rgba(255,253,240,${vis})`); core.addColorStop(.7, `rgba(${col},${.95 * vis})`); core.addColorStop(1, `rgba(${col},0)`);
-      ctx.fillStyle = core; ctx.beginPath(); ctx.arc(sx, sy, 22, 0, 7); ctx.fill();
+      // photographic sun: overexposed white core, smooth exponential bloom, faint atmospheric scatter, soft lens ghosts. No drawn rays.
+      const key = col.join(",") + "|" + Math.round(vis * 20); if (!sunSprite || sunSprite.k !== key) sunSprite = bakeSun(col, vis, key);
+      const br = 1 + (RM ? 0 : .015 * Math.sin(T * .5)); const S = sunSprite.c, sz = S.width / dpr * br;
+      ctx.drawImage(S, sx - sz / 2, sy - sz / 2, sz, sz);
+      if (vis > .6 && !RM) { const cx2 = W / 2, cy2 = H * .55, dx = cx2 - sx, dy = cy2 - sy; // lens ghosts along the sun–centre line
+        [[.55, 16, .05], [.8, 7, .07], [1.25, 30, .035], [1.5, 11, .05]].forEach(([f, r, al]) => { const gx = sx + dx * f, gy = sy + dy * f, gg = ctx.createRadialGradient(gx, gy, 0, gx, gy, r);
+          gg.addColorStop(0, `rgba(${col},${al * vis})`); gg.addColorStop(.7, `rgba(${col},${al * .6 * vis})`); gg.addColorStop(1, `rgba(${col},0)`); ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(gx, gy, r, 0, 7); ctx.fill(); }); }
     }
     if (!day && c <= 3) { // real night sky: deep gradient, Milky Way, scintillating stars, shooting stars, real moon phase
       if (!sky) sky = bakeSky(Lt);

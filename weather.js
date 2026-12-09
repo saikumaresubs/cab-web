@@ -67,10 +67,20 @@
     const dt = Math.min(.05, (now - (last || now)) / 1000); last = now; const T = (now - t0) / 1000, Lt = light();
     ctx.clearRect(0, 0, W, H); if (!wx) return;
     const c = wx.code, day = wx.day === 1;
-    if (day && c <= 2) { // sun glow, position follows the real sun
-      const p = sunProgress(), gx = W * (1.05 - p * 1.1), gy = H * (.02 + Math.sin(Math.PI * p) * -.0) + 10;
-      const g = ctx.createRadialGradient(gx, gy, 10, gx, gy, Math.max(W, H) * .75); g.addColorStop(0, Lt ? "rgba(255,190,90,.55)" : "rgba(255,180,80,.45)"); g.addColorStop(1, "rgba(255,180,80,0)");
-      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    if (day) { // daytime sky + a real sun (hidden behind thick cloud / rain)
+      const g0 = ctx.createLinearGradient(0, 0, 0, H * .7); if (Lt) { g0.addColorStop(0, "rgba(150,200,245,.35)"); g0.addColorStop(1, "rgba(150,200,245,0)"); } else { g0.addColorStop(0, "rgba(40,80,130,.55)"); g0.addColorStop(1, "rgba(40,80,130,0)"); }
+      ctx.fillStyle = g0; ctx.fillRect(0, 0, W, H);
+      const hd = document.querySelector("#app header.top"), h1 = hd && hd.querySelector("h1"), hb = hd && hd.querySelector(".hbtns");
+      let sx = W * .6, sy = H * .1; if (h1 && hb) { const a1 = h1.getBoundingClientRect(), b1 = hb.getBoundingClientRect(); sx = (a1.right + b1.left) / 2; sy = a1.top + (window.scrollY || 0) + a1.height * .55; }
+      const p = sunProgress(), low = 1 - Math.sin(Math.PI * p); // warmer & redder near sunrise/sunset
+      const vis = c <= 1 ? 1 : c === 2 ? .8 : c === 3 ? .35 : c <= 48 ? .3 : .12; // how much cloud hides it
+      const col = [255, Math.round(236 - 70 * low), Math.round(170 - 110 * low)];
+      const halo = ctx.createRadialGradient(sx, sy, 6, sx, sy, Math.max(W, H) * .55); halo.addColorStop(0, `rgba(${col},${.45 * vis})`); halo.addColorStop(.25, `rgba(${col},${.12 * vis})`); halo.addColorStop(1, `rgba(${col},0)`);
+      ctx.fillStyle = halo; ctx.fillRect(0, 0, W, H);
+      if (!RM && vis > .5) { ctx.save(); ctx.translate(sx, sy); ctx.rotate(T * .03); ctx.strokeStyle = `rgba(${col},${.16 * vis})`; ctx.lineWidth = 2; // slow, faint rays
+        for (let i = 0; i < 12; i++) { ctx.rotate(Math.PI / 6); ctx.beginPath(); ctx.moveTo(0, 30); ctx.lineTo(0, 30 + 26 + 10 * Math.sin(T * .6 + i)); ctx.stroke(); } ctx.restore(); }
+      const core = ctx.createRadialGradient(sx, sy, 0, sx, sy, 22); core.addColorStop(0, `rgba(255,253,240,${vis})`); core.addColorStop(.7, `rgba(${col},${.95 * vis})`); core.addColorStop(1, `rgba(${col},0)`);
+      ctx.fillStyle = core; ctx.beginPath(); ctx.arc(sx, sy, 22, 0, 7); ctx.fill();
     }
     if (!day && c <= 3) { // real night sky: deep gradient, Milky Way, scintillating stars, shooting stars, real moon phase
       if (!sky) sky = bakeSky(Lt);
@@ -97,7 +107,7 @@
       ctx.restore();
     }
     clouds.forEach(k => { k.x += k.v * dt * (1 + (wx.wind || 0) / 20); if (k.x - k.r > W) k.x = -k.r * 1.5;
-      const g = ctx.createRadialGradient(k.x, k.y, 0, k.x, k.y, k.r); g.addColorStop(0, Lt ? "rgba(90,85,75,.30)" : "rgba(210,205,195,.22)"); g.addColorStop(1, "rgba(0,0,0,0)"); ctx.fillStyle = g; ctx.fillRect(k.x - k.r, k.y - k.r, k.r * 2, k.r * 2); });
+      const g = ctx.createRadialGradient(k.x, k.y, 0, k.x, k.y, k.r); g.addColorStop(0, Lt ? "rgba(120,125,135,.22)" : "rgba(210,215,225,.12)"); g.addColorStop(1, "rgba(0,0,0,0)"); ctx.fillStyle = g; ctx.fillRect(k.x - k.r, k.y - k.r, k.r * 2, k.r * 2); });
     if (c === 45 || c === 48 || (wx.aqi || 0) > 150) { ctx.fillStyle = Lt ? "rgba(120,110,95,.18)" : "rgba(200,195,185,.12)"; ctx.fillRect(0, 0, W, H); } // fog / haze veil
     if (drops.length) { ctx.strokeStyle = Lt ? "rgba(60,80,110,.55)" : "rgba(170,195,230,.5)"; ctx.lineWidth = 1; ctx.beginPath(); const sl = .18 + (wx.wind || 0) / 120;
       drops.forEach(d => { d.y += d.v * dt; d.x += d.v * dt * sl; if (d.y > H) { d.y = -d.l; d.x = Math.random() * W; } if (d.x > W) d.x -= W; ctx.moveTo(d.x, d.y); ctx.lineTo(d.x - d.l * sl, d.y - d.l); }); ctx.stroke(); }
@@ -105,7 +115,7 @@
   }
   const quiet = () => document.hidden || off() || document.querySelector("#sheet.open,.xdk.open,#study.open,#lb.open") || (document.getElementById("pyqf") && document.getElementById("pyqf").style.display === "block");
   function loop(now) { raf = requestAnimationFrame(loop); if (now - (loop.p || 0) < 33) return; loop.p = now; // ~30 fps is enough for weather
-    const q = quiet(); cv.style.opacity = q ? 0 : (wx && wx.day !== 1 && wx.code <= 3 ? (light() ? .7 : 1) : (light() ? .3 : .34)); if (q) return; draw(now); }
+    const q = quiet(); cv.style.opacity = q ? 0 : (wx && (wx.day === 1 || wx.code <= 3) ? 1 : (light() ? .3 : .34)); if (q) return; draw(now); }
   /* the weather line under each page title */
   function chip() { if (!wx) return; const sub = document.querySelector("#app header.top .sub"); if (!sub || sub.querySelector(".wxl")) return;
     const s = document.createElement("span"); s.className = "wxl"; s.textContent = ` · ${Math.round(wx.temp)}° ${DESC(wx.code).toLowerCase()}${off() ? " · bg off" : ""}`; s.style.cursor = "pointer"; sub.appendChild(s);

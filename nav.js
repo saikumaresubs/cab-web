@@ -129,6 +129,9 @@
   }
   if (TOP) {
     let on = false, down = false, cx = 0, cy = 0, raf = 0, idle = 0;
+    let SAT = -1; const sat = () => { if (SAT < 0) { const d = document.createElement("div"); d.style.cssText = "position:fixed;top:0;padding-top:env(safe-area-inset-top);visibility:hidden"; document.documentElement.appendChild(d); SAT = parseFloat(getComputedStyle(d).paddingTop) || 0; d.remove(); } return SAT; };
+    const topY = () => { let t = sat() + 10; const o = document.querySelector(".sheet.open,.xsheet.open .xbox"); if (o) t = Math.max(t, o.getBoundingClientRect().top + 8); return t; }; // ring never goes above the open card / status bar
+    const clampY = y => Math.max(topY(), Math.min(innerHeight - 8, y));
     const ring = () => { if (!cur2) { cur2 = document.createElement("div"); cur2.className = "cpad"; document.body.appendChild(cur2); } return cur2; };
     const frame = () => { const f = document.getElementById("pyqf"); return f && f.style.display === "block" ? f : null; };
     const tell = v => { const f = document.getElementById("pyqf"); if (f && f.contentWindow) f.contentWindow.postMessage({cabPtrMode: v}, "*"); };
@@ -138,15 +141,15 @@
     const mark = () => { const u = under(); if (u.inFrame) { u.e.contentWindow.postMessage({cabPtr: {x: cx, y: cy, hover: 1}}, "*"); unmark(); return; }
       const c = u.e && u.e.closest(BUSY); if (c !== hl) { unmark(); hl = c; if (hl) { hl.classList.add("cpad-hl"); buzz(3); } } };
     const scroller = el2 => { for (let n = el2; n && n !== document.body; n = n.parentElement) { const s = getComputedStyle(n); if (/(auto|scroll)/.test(s.overflowY) && n.scrollHeight > n.clientHeight + 2) return n; } return null; };
-    const tick = () => { raf = requestAnimationFrame(tick); if (!down) return; const H = innerHeight, top = cy < 90 ? -(90 - cy) : 0, bot = cy > H - 115 ? (cy - (H - 115)) * 1.4 : 0, d = (top + bot) * .35;
+    const tick = () => { raf = requestAnimationFrame(tick); if (!down) return; const H = innerHeight, T = topY() + 60, top = cy < T ? -(T - cy) : 0, bot = cy > H - 115 ? (cy - (H - 115)) * 1.4 : 0, d = (top + bot) * .35;
       if (d) { const u = under(); if (u.inFrame) u.e.contentWindow.postMessage({cabPtr: {x: cx, y: cy, dy: d}}, "*"); else { const sc = u.e && scroller(u.e); sc ? sc.scrollBy(0, d) : scrollBy(0, d); } mark(); } };
     const arm = () => { clearTimeout(idle); idle = setTimeout(() => api.off(false), 5000); };
     const api = {
-      start(x, y) { on = true; down = true; clearTimeout(idle); tell(1); cx = Math.max(6, Math.min(innerWidth - 6, x)); cy = Math.max(6, y - 70); place(); ring().classList.remove("wait"); ring().classList.add("on"); mark();
+      start(x, y) { on = true; down = true; clearTimeout(idle); tell(1); cx = Math.max(6, Math.min(innerWidth - 6, x)); cy = clampY(y - 70); place(); ring().classList.remove("wait"); ring().classList.add("on"); mark();
         cancelAnimationFrame(raf); raf = requestAnimationFrame(tick);
         try { const k = "cab.ptrTip3", n = +(localStorage.getItem(k) || 0); if (n < 3 && window.toast) { localStorage.setItem(k, n + 1); window.toast("Pointer · drag to aim · tap to open · flick to swipe cards"); } } catch (_) {} },
       move(dx, dy) { if (!on) return; down = true; clearTimeout(idle); ring().classList.remove("wait"); const sp = Math.hypot(dx, dy), gain = 1.8 + Math.min(2.4, sp * .13);
-        cx = Math.max(6, Math.min(innerWidth - 6, cx + dx * gain)); cy = Math.max(6, Math.min(innerHeight - 6, cy + dy * gain)); place(); mark(); },
+        cx = Math.max(6, Math.min(innerWidth - 6, cx + dx * gain)); cy = clampY(cy + dy * gain); place(); mark(); },
       lift() { if (!on) return; down = false; ring().classList.add("wait"); arm(); },
       tap() { if (!on) return; const r = ring(); r.classList.add("press"); setTimeout(() => { const u = under(), c = hl; api.off(false); r.classList.remove("press");
         if (u.inFrame) u.e.contentWindow.postMessage({cabPtr: {x: cx, y: cy, tap: 1}}, "*"); else if (c) c.click(); else if (u.e) u.e.click(); buzz(9); }, 110); },

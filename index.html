@@ -117,6 +117,10 @@ nav.tabs button.sel .pip{background:var(--amber)}
 .scrim.open{opacity:1;pointer-events:auto}
 .sheet{position:fixed;left:0;right:0;bottom:0;max-height:94vh;overflow-y:auto;background:var(--sheet);border-radius:28px 28px 0 0;transform:translateY(102%);transition:transform .25s ease;z-index:11;padding:10px 22px calc(28px + env(safe-area-inset-bottom));max-width:720px;margin:0 auto}
 .sheet.open{transform:none}
+/* scroll stays inside an open card: no background scroll at its top/bottom; status-bar strip covers the list behind */
+.sheet,.sbody,.xbox,.xsl{overscroll-behavior:contain}
+html:has(.sheet.open),html:has(.study.open),html:has(.xdk.open),html:has(.xsheet.open){overflow:hidden}
+html:has(.sheet.open) body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:var(--bg);z-index:10;pointer-events:none}
 .grab{width:44px;height:4px;border-radius:2px;background:var(--grabc);margin:4px auto 16px}
 .dhead{display:flex;align-items:center;gap:8px}
 .dhead .sp{flex:1}

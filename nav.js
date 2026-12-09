@@ -88,31 +88,30 @@
     el.addEventListener("click", e => { if (e.isTrusted && Date.now() - swallow < 300) { e.stopPropagation(); e.preventDefault(); } }, true);
   }
 
-  /* ---------- one-hand pointer: double-tap empty space = pointer on · double-tap again = off ----------
-     While on, the whole screen is a trackpad: drag one finger to move the ring (faster = farther),
-     single tap = tap whatever is under the ring (pointer stays on). Ring near top/bottom edge scrolls.
-     Idle 12 s = fades away by itself. Inside the PYQ frame, double-taps are passed up to the app. */
+  /* ---------- one-hand pointer: LONG-PRESS anywhere (0.38 s, finger still) ----------
+     A ring appears just above the thumb (buzz). Keep the thumb down and drag: the ring moves (faster = farther).
+     Lift: the whole screen stays a trackpad: drag to move · tap = open what is under the ring (pointer then fades)
+     · leave it 5 s = fades. Ring near top/bottom edge scrolls. No delay on normal taps. */
   N.onContinue = null;
   let cur2 = null, hl = null;
   const TOP = window.parent === window;
-  const BUSY = "button,a,input,textarea,select,label,summary,nav,[data-open],[data-tab],[data-xd],[data-xi],[data-q],[data-t],[data-s],[data-card],.row,.card,.chip,.topic,.subj,.opt,.xopt";
+  const SKIP = "input,textarea,select,[contenteditable],nav,.pyqs .pchip,.wxl";
+  const BUSY = "button,a,input,textarea,select,label,summary,[data-open],[data-tab],[data-xd],[data-xi],[data-q],[data-t],[data-s],[data-card],.row,.card,.chip,.topic,.subj,.opt,.xopt";
   const buzz = ms => { if (navigator.vibrate) try { navigator.vibrate(ms); } catch (_) {} };
-  function dbl(cb) { // double-tap ANYWHERE → cb(x,y). A single tap's click is held ~0.24 s, then replayed on the same element.
-    const SKIP = "input,textarea,select,[contenteditable],nav";
-    let t0 = 0, x0 = 0, y0 = 0, mv = 0, id = null, tapAt = 0, held = null, timer = 0, first = null, second = false, eat = 0;
-    const replay = () => { timer = 0; const h = held; held = null; first = null; if (h && h.isConnected) { replaying = true; try { h.click(); } finally { replaying = false; } } };
-    let replaying = false;
-    addEventListener("pointerdown", e => { if (!e.isPrimary) { id = null; return; } id = e.pointerId; t0 = Date.now(); x0 = e.clientX; y0 = e.clientY; mv = 0;
-      second = !!(timer && first && Date.now() - first.t < 300 && Math.hypot(x0 - first.x, y0 - first.y) < 45); if (second) { clearTimeout(timer); timer = 0; } }, true);
-    addEventListener("pointermove", e => { if (e.pointerId === id) mv = Math.max(mv, Math.hypot(e.clientX - x0, e.clientY - y0)); }, true);
-    addEventListener("pointerup", e => { if (e.pointerId !== id) return; id = null;
-      const tap = mv <= 10 && Date.now() - t0 <= 300 && !(e.target.closest && e.target.closest(SKIP)) && !document.querySelector(".cpad.on");
-      if (second) { second = false; if (tap) { held = null; first = null; eat = Date.now() + 500; cb(e.clientX, e.clientY); } else replay(); return; }
-      if (tap) { tapAt = Date.now(); first = {t: tapAt, x: e.clientX, y: e.clientY}; } else first = null; }, true);
-    addEventListener("click", e => { if (replaying || !e.isTrusted) return;
-      if (Date.now() < eat) { e.preventDefault(); e.stopPropagation(); return; } // the second tap of a double-tap
-      if (!first || Date.now() - tapAt > 400 || (e.target.closest && e.target.closest(SKIP))) return;
-      e.preventDefault(); e.stopPropagation(); held = e.target; clearTimeout(timer); timer = setTimeout(replay, 240); }, true);
+  function press(api) { // api: start(x,y) · move(dx,dy) · lift()
+    let timer = 0, x0 = 0, y0 = 0, lx = 0, ly = 0, active = false, eatUntil = 0;
+    addEventListener("touchstart", e => { clearTimeout(timer); if (e.touches.length !== 1 || document.querySelector(".cpad.on")) return; const t = e.touches[0];
+      if (e.target.closest && e.target.closest(SKIP)) return; x0 = lx = t.clientX; y0 = ly = t.clientY;
+      timer = setTimeout(() => { active = true; buzz(14); try { getSelection().removeAllRanges(); } catch (_) {} api.start(lx, ly); }, 380); }, {passive: true, capture: true});
+    addEventListener("touchmove", e => { const t = e.touches[0]; if (!t) return;
+      if (active) { e.preventDefault(); api.move(t.clientX - lx, t.clientY - ly); lx = t.clientX; ly = t.clientY; return; }
+      if (Math.hypot(t.clientX - x0, t.clientY - y0) > 8) clearTimeout(timer); lx = t.clientX; ly = t.clientY; }, {passive: false, capture: true});
+    const end = e => { clearTimeout(timer); if (!active) return; active = false; if (e.cancelable) e.preventDefault(); eatUntil = Date.now() + 600; api.lift(); };
+    addEventListener("touchend", end, {passive: false, capture: true}); addEventListener("touchcancel", end, {capture: true});
+    addEventListener("click", e => { if (e.isTrusted && Date.now() < eatUntil) { e.preventDefault(); e.stopPropagation(); } }, true); // the release is not a tap
+    ["pointermove", "pointerup"].forEach(t => addEventListener(t, e => { if (active && e.pointerType === "touch") e.stopPropagation(); }, true)); // decks/sliders must not move with the pointer thumb
+    addEventListener("contextmenu", e => { if (active || Date.now() < eatUntil) e.preventDefault(); }, true);
+    document.addEventListener("selectionchange", () => { if (active) try { getSelection().removeAllRanges(); } catch (_) {} });
   }
   if (TOP) {
     let pad = null, cx = 0, cy = 0, scrollRaf = 0, idle = 0;
@@ -121,34 +120,37 @@
     const under = () => { const f = document.getElementById("pyqf"); if (pad) pad.style.pointerEvents = "none"; const e = document.elementFromPoint(cx, cy); if (pad) pad.style.pointerEvents = ""; return {e, inFrame: f && e === f}; }; // look THROUGH the trackpad layer
     const unmark = () => { if (hl) { hl.classList.remove("cpad-hl"); hl = null; } };
     const mark = () => { const u = under(); if (u.inFrame) { u.e.contentWindow.postMessage({cabPtr: {x: cx, y: cy, hover: 1}}, "*"); unmark(); return; }
-      const c = u.e && u.e.closest(BUSY.replace("nav,", "") + ",[data-tab]");
+      const c = u.e && u.e.closest(BUSY);
       if (c !== hl) { unmark(); hl = c; if (hl) { hl.classList.add("cpad-hl"); buzz(3); } } };
     const scroller = el2 => { for (let n = el2; n && n !== document.body; n = n.parentElement) { const s = getComputedStyle(n); if (/(auto|scroll)/.test(s.overflowY) && n.scrollHeight > n.clientHeight + 2) return n; } return null; };
     const edgeScroll = () => { const H = innerHeight, zone = 90, top = cy < zone ? -(zone - cy) : 0, bot = cy > H - 115 ? (cy - (H - 115)) * 1.4 : 0, d = (top + bot) * .35;
       if (d) { const u = under(); if (u.inFrame) u.e.contentWindow.postMessage({cabPtr: {x: cx, y: cy, dy: d}}, "*"); else { const sc = u.e && scroller(u.e); sc ? sc.scrollBy(0, d) : scrollBy(0, d); } mark(); }
       scrollRaf = requestAnimationFrame(edgeScroll); };
-    const fire = () => { const r = ring(); r.classList.add("press"); setTimeout(() => { r.classList.remove("press"); const u = under(), c = hl; unmark();
-        if (u.inFrame) u.e.contentWindow.postMessage({cabPtr: {x: cx, y: cy, tap: 1}}, "*"); else if (c) c.click(); else if (u.e) u.e.click(); buzz(9); setTimeout(mark, 350); }, 90); };
-    const off = () => { clearTimeout(idle); cancelAnimationFrame(scrollRaf); if (pad) { const p = pad; pad = null; setTimeout(() => p.remove(), 450); } ring().classList.remove("on", "wait"); unmark(); buzz(6); };
-    const arm = () => { clearTimeout(idle); idle = setTimeout(off, 12000); };
-    const on = (x, y) => { if (pad) return; cx = Math.max(6, Math.min(innerWidth - 6, x)); cy = Math.max(6, Math.min(innerHeight - 6, y)); place(); ring().classList.add("on", "wait"); mark(); buzz(12);
-      pad = document.createElement("div"); pad.style.cssText = "position:fixed;inset:0;z-index:98;touch-action:none;background:transparent"; document.body.appendChild(pad);
+    const off = () => { clearTimeout(idle); cancelAnimationFrame(scrollRaf); if (pad) { const p = pad; pad = null; setTimeout(() => p.remove(), 450); } ring().classList.remove("on", "wait", "press"); unmark(); };
+    const fire = () => { const r = ring(); r.classList.add("press"); setTimeout(() => { const u = under(), c = hl; off();
+        if (u.inFrame) u.e.contentWindow.postMessage({cabPtr: {x: cx, y: cy, tap: 1}}, "*"); else if (c) c.click(); else if (u.e) u.e.click(); buzz(9); }, 110); };
+    const arm = () => { clearTimeout(idle); idle = setTimeout(off, 5000); };
+    const moveBy = (dx, dy, k) => { const sp = Math.hypot(dx, dy), gain = k + Math.min(2.4, sp * .13); cx = Math.max(6, Math.min(innerWidth - 6, cx + dx * gain)); cy = Math.max(6, Math.min(innerHeight - 6, cy + dy * gain)); place(); mark(); };
+    const api = {
+      start(x, y) { off(); cx = Math.max(6, Math.min(innerWidth - 6, x)); cy = Math.max(6, y - 70); place(); ring().classList.add("on"); mark(); cancelAnimationFrame(scrollRaf); scrollRaf = requestAnimationFrame(edgeScroll);
+        try { const k = "cab.ptrTip2", n = +(localStorage.getItem(k) || 0); if (n < 3 && window.toast) { localStorage.setItem(k, n + 1); window.toast("Pointer · drag to move · lift, then tap to open"); } } catch (_) {} },
+      move(dx, dy) { moveBy(dx, dy, 2.2); },
+      lift() { cancelAnimationFrame(scrollRaf); sticky(); } };
+    const sticky = () => { if (pad) return; pad = document.createElement("div"); pad.style.cssText = "position:fixed;inset:0;z-index:98;touch-action:none;background:transparent"; document.body.appendChild(pad);
       pad.addEventListener("click", e => { e.stopPropagation(); e.preventDefault(); }, true); // swallow the native click after each touch
-      let p2 = null, t1 = 0, mv = 0, qx = 0, qy = 0, tapT = 0, tapAt = 0; arm();
+      ring().classList.add("wait"); arm();
+      let p2 = null, t1 = 0, mv = 0, qx = 0, qy = 0;
       pad.addEventListener("pointerdown", e => { if (p2 !== null) return; p2 = e.pointerId; try { pad.setPointerCapture(p2); } catch (_) {} t1 = Date.now(); mv = 0; qx = e.clientX; qy = e.clientY; clearTimeout(idle); cur2.classList.remove("wait"); cancelAnimationFrame(scrollRaf); scrollRaf = requestAnimationFrame(edgeScroll); });
-      pad.addEventListener("pointermove", e => { if (p2 !== e.pointerId) return; const dx = e.clientX - qx, dy = e.clientY - qy; qx = e.clientX; qy = e.clientY; const sp = Math.hypot(dx, dy); mv += sp;
-        const gain = 1.6 + Math.min(2.4, sp * .13); cx = Math.max(6, Math.min(innerWidth - 6, cx + dx * gain)); cy = Math.max(6, Math.min(innerHeight - 6, cy + dy * gain)); place(); mark(); });
+      pad.addEventListener("pointermove", e => { if (p2 !== e.pointerId) return; const dx = e.clientX - qx, dy = e.clientY - qy; qx = e.clientX; qy = e.clientY; mv += Math.hypot(dx, dy); moveBy(dx, dy, 1.6); });
       const up = e => { if (p2 !== e.pointerId) return; p2 = null; cancelAnimationFrame(scrollRaf);
-        if (mv < 10 && Date.now() - t1 < 300) { // a tap: wait a beat to see if it is a double-tap (= off)
-          if (tapT && Date.now() - tapAt < 300) { clearTimeout(tapT); tapT = 0; off(); return; }
-          tapAt = Date.now(); tapT = setTimeout(() => { tapT = 0; fire(); }, 260); }
+        if (mv < 10 && Date.now() - t1 < 350) { fire(); return; }
         if (pad) { cur2.classList.add("wait"); arm(); } };
-      pad.addEventListener("pointerup", up); pad.addEventListener("pointercancel", up);
-      try { const k = "cab.ptrTip", n = +(localStorage.getItem(k) || 0); if (n < 3 && window.toast) { localStorage.setItem(k, n + 1); window.toast("Pointer on · drag to move · tap to open · double-tap to hide"); } } catch (_) {} };
-    N.pointerOn = on;
-    dbl(on);
-    addEventListener("message", e => { const p = e.data && e.data.cabPtrOn; if (!p) return; const f = document.getElementById("pyqf"), r = f ? f.getBoundingClientRect() : {left: 0, top: 0}; on(p.x + r.left, p.y + r.top); });
-  } else dbl((x, y) => parent.postMessage({cabPtrOn: {x, y}}, "*"));
+      pad.addEventListener("pointerup", up); pad.addEventListener("pointercancel", up); };
+    N.pointer = api;
+    press(api);
+    addEventListener("message", e => { const d = e.data || {}, f = document.getElementById("pyqf"), r = f ? f.getBoundingClientRect() : {left: 0, top: 0};
+      if (d.cabPtrStart) api.start(d.cabPtrStart.x + r.left, d.cabPtrStart.y + r.top); else if (d.cabPtrMove) api.move(d.cabPtrMove.dx, d.cabPtrMove.dy); else if (d.cabPtrLift) api.lift(); });
+  } else press({start: (x, y) => parent.postMessage({cabPtrStart: {x, y}}, "*"), move: (dx, dy) => parent.postMessage({cabPtrMove: {dx, dy}}, "*"), lift: () => parent.postMessage({cabPtrLift: 1}, "*")});
   /* inside the PYQ frame: hover / tap / scroll requests from the parent's pointer */
   if (window.parent !== window) addEventListener("message", e => { const p = e.data && e.data.cabPtr; if (!p) return;
     const f = window.frameElement, r = f ? f.getBoundingClientRect() : {left: 0, top: 0}, x = p.x - r.left, y = p.y - r.top, el2 = document.elementFromPoint(x, y);

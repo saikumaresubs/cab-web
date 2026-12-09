@@ -1,0 +1,13 @@
+name: Archive (October backfill)
+on:
+  push:
+    branches: [october-backfill]
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/archive_probe.py

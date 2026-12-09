@@ -91,7 +91,7 @@
   /* ---------- one-hand pointer: LONG-PRESS anywhere (0.38 s, finger still) ----------
      A ring appears just above the thumb (buzz). Keep the thumb down and drag: the ring moves (faster = farther).
      Lift: the whole screen stays a trackpad: drag to move · tap = open what is under the ring (pointer then fades)
-     · leave it 5 s = fades. Ring near top/bottom edge scrolls. No delay on normal taps. */
+     · press & hold again = close · leave it 5 s = fades. Ring near top/bottom edge scrolls. No delay on normal taps. */
   N.onContinue = null;
   let cur2 = null, hl = null;
   const TOP = window.parent === window;
@@ -133,19 +133,20 @@
     const moveBy = (dx, dy, k) => { const sp = Math.hypot(dx, dy), gain = k + Math.min(2.4, sp * .13); cx = Math.max(6, Math.min(innerWidth - 6, cx + dx * gain)); cy = Math.max(6, Math.min(innerHeight - 6, cy + dy * gain)); place(); mark(); };
     const api = {
       start(x, y) { off(); cx = Math.max(6, Math.min(innerWidth - 6, x)); cy = Math.max(6, y - 70); place(); ring().classList.add("on"); mark(); cancelAnimationFrame(scrollRaf); scrollRaf = requestAnimationFrame(edgeScroll);
-        try { const k = "cab.ptrTip2", n = +(localStorage.getItem(k) || 0); if (n < 3 && window.toast) { localStorage.setItem(k, n + 1); window.toast("Pointer · drag to move · lift, then tap to open"); } } catch (_) {} },
+        try { const k = "cab.ptrTip2", n = +(localStorage.getItem(k) || 0); if (n < 3 && window.toast) { localStorage.setItem(k, n + 1); window.toast("Pointer · drag to move · tap to open · hold to close"); } } catch (_) {} },
       move(dx, dy) { moveBy(dx, dy, 2.2); },
       lift() { cancelAnimationFrame(scrollRaf); sticky(); } };
     const sticky = () => { if (pad) return; pad = document.createElement("div"); pad.style.cssText = "position:fixed;inset:0;z-index:98;touch-action:none;background:transparent"; document.body.appendChild(pad);
       pad.addEventListener("click", e => { e.stopPropagation(); e.preventDefault(); }, true); // swallow the native click after each touch
       ring().classList.add("wait"); arm();
-      let p2 = null, t1 = 0, mv = 0, qx = 0, qy = 0;
-      pad.addEventListener("pointerdown", e => { if (p2 !== null) return; p2 = e.pointerId; try { pad.setPointerCapture(p2); } catch (_) {} t1 = Date.now(); mv = 0; qx = e.clientX; qy = e.clientY; clearTimeout(idle); cur2.classList.remove("wait"); cancelAnimationFrame(scrollRaf); scrollRaf = requestAnimationFrame(edgeScroll); });
-      pad.addEventListener("pointermove", e => { if (p2 !== e.pointerId) return; const dx = e.clientX - qx, dy = e.clientY - qy; qx = e.clientX; qy = e.clientY; mv += Math.hypot(dx, dy); moveBy(dx, dy, 1.6); });
-      const up = e => { if (p2 !== e.pointerId) return; p2 = null; cancelAnimationFrame(scrollRaf);
+      let p2 = null, t1 = 0, mv = 0, qx = 0, qy = 0, holdT = 0, closed = false, me = pad;
+      me.addEventListener("pointerdown", e => { if (p2 !== null || closed) return; p2 = e.pointerId; try { me.setPointerCapture(p2); } catch (_) {} t1 = Date.now(); mv = 0; qx = e.clientX; qy = e.clientY; clearTimeout(idle); cur2.classList.remove("wait"); cancelAnimationFrame(scrollRaf); scrollRaf = requestAnimationFrame(edgeScroll);
+        holdT = setTimeout(() => { closed = true; off(); buzz([10, 40, 10]); }, 380); }); // press & hold again = close the pointer
+      me.addEventListener("pointermove", e => { if (p2 !== e.pointerId || closed) return; const dx = e.clientX - qx, dy = e.clientY - qy; qx = e.clientX; qy = e.clientY; mv += Math.hypot(dx, dy); if (mv > 8) clearTimeout(holdT); moveBy(dx, dy, 1.6); });
+      const up = e => { if (p2 !== e.pointerId) return; p2 = null; clearTimeout(holdT); if (closed) return; cancelAnimationFrame(scrollRaf);
         if (mv < 10 && Date.now() - t1 < 350) { fire(); return; }
         if (pad) { cur2.classList.add("wait"); arm(); } };
-      pad.addEventListener("pointerup", up); pad.addEventListener("pointercancel", up); };
+      me.addEventListener("pointerup", up); me.addEventListener("pointercancel", up); };
     N.pointer = api;
     press(api);
     addEventListener("message", e => { const d = e.data || {}, f = document.getElementById("pyqf"), r = f ? f.getBoundingClientRect() : {left: 0, top: 0};

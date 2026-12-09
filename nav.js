@@ -104,12 +104,12 @@
       if (e.target.closest && e.target.closest(SKIP)) return; x0 = lx = t.clientX; y0 = ly = t.clientY;
       timer = setTimeout(() => { active = true; buzz(14); try { getSelection().removeAllRanges(); } catch (_) {} api.start(lx, ly); }, 380); }, {passive: true, capture: true});
     addEventListener("touchmove", e => { const t = e.touches[0]; if (!t) return;
-      if (active) { e.preventDefault(); api.move(t.clientX - lx, t.clientY - ly); lx = t.clientX; ly = t.clientY; return; }
+      if (active) { e.preventDefault(); e.stopPropagation(); api.move(t.clientX - lx, t.clientY - ly); lx = t.clientX; ly = t.clientY; return; }
       if (Math.hypot(t.clientX - x0, t.clientY - y0) > 8) clearTimeout(timer); lx = t.clientX; ly = t.clientY; }, {passive: false, capture: true});
-    const end = e => { clearTimeout(timer); if (!active) return; active = false; if (e.cancelable) e.preventDefault(); eatUntil = Date.now() + 600; api.lift(); };
+    const end = e => { clearTimeout(timer); if (!active) return; active = false; if (e.cancelable) e.preventDefault(); e.stopPropagation(); eatUntil = Date.now() + 600; api.lift(); };
     addEventListener("touchend", end, {passive: false, capture: true}); addEventListener("touchcancel", end, {capture: true});
     addEventListener("click", e => { if (e.isTrusted && Date.now() < eatUntil) { e.preventDefault(); e.stopPropagation(); } }, true); // the release is not a tap
-    ["pointermove", "pointerup"].forEach(t => addEventListener(t, e => { if (active && e.pointerType === "touch") e.stopPropagation(); }, true)); // decks/sliders must not move with the pointer thumb
+    addEventListener("pointermove", e => { if (active && e.pointerType === "touch") e.stopPropagation(); }, true); // decks/sliders must not move with the pointer thumb (pointerup still passes, so their drag state resets)
     addEventListener("contextmenu", e => { if (active || Date.now() < eatUntil) e.preventDefault(); }, true);
     document.addEventListener("selectionchange", () => { if (active) try { getSelection().removeAllRanges(); } catch (_) {} });
   }

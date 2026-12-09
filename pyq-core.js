@@ -23,7 +23,7 @@
 
   const P = window.PYQ = {D: [], ready: null};
   P._counts = s => counts(s);
-  const VK = "pyq.veto"; let VETO = {}; try { localStorage.removeItem(VK); } catch (_) {} // long-press removal retired (9 Dec): links are AI-checked; all removed chips restored
+  const VK = "pyq.veto2"; let VETO = {}; try { localStorage.removeItem("pyq.veto"); VETO = JSON.parse(localStorage.getItem(VK) || "{}"); } catch (_) {} // old long-press removals wiped 9 Dec; removal now = "Remove" button inside the PYQ
   const vetoOf = id => VETO[id] || [];
   P.unveto = function (cardId, qid) { VETO[cardId] = (VETO[cardId] || []).filter(x => x !== qid); try { localStorage.setItem(VK, JSON.stringify(VETO)); } catch (_) {} revCache = null; };
   P.veto = function (cardId, qid) { (VETO[cardId] = VETO[cardId] || []).push(qid); try { localStorage.setItem(VK, JSON.stringify(VETO)); } catch (_) {} revCache = null; };
@@ -141,6 +141,7 @@
   };
   /* bottom sheet for one or more questions (used by the cards app) */
   const css = `.xsheet{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.55);display:none}.xsheet.open{display:block}
+  .xrm{display:block;margin:22px auto 6px;background:none;border:.5px solid var(--line,#2C2A26);border-radius:14px;padding:8px 14px;font-size:13px;color:var(--t3,#6E685F)}.xrm b{color:var(--red,#E8615A);font-weight:600;margin-left:4px}
   .xbox{position:absolute;left:0;right:0;bottom:0;max-height:92vh;overflow:auto;background:var(--bg);border-radius:18px 18px 0 0;padding:10px 16px calc(24px + env(safe-area-inset-bottom));border-top:.5px solid var(--line,#2C2A26)}
   .xbar{display:flex;align-items:center;gap:10px;position:sticky;top:-10px;background:var(--bg,#121110);padding:8px 0 10px;z-index:1}.xbar b{flex:1;font-size:15px}.xbar button{font-size:15px;color:var(--amber,#E8A33D);background:none;border:0}
   .xq{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 16px 14px;margin-bottom:14px;color:var(--t1)}
@@ -206,7 +207,7 @@
         <div class="sub">${done < cl ? (cl - done) + " not attempted · swipe back to try" : "All attempted"}</div>
         <button class="nx" data-xgo="1"><em>›</em><b>Related PYQs</b><span>${rl} more questions UPSC asked around this topic</span></button></div>`; };
     const slide = (it, n) => `<div class="xsl" data-n="${n}">` + (it.t ? sumHTML() :
-      `<div class="xkind">${it.kind === "c" ? "Closest PYQ · " + (L.direct.indexOf(it.i) + 1) + " of " + cl : "Related PYQ · " + (L.related.indexOf(it.i) + 1) + " of " + rl}</div>${P.examHTML(it.i)}`) + `</div>`;
+      `<div class="xkind">${it.kind === "c" ? "Closest PYQ · " + (L.direct.indexOf(it.i) + 1) + " of " + cl : "Related PYQ · " + (L.related.indexOf(it.i) + 1) + " of " + rl}</div>${P.examHTML(it.i)}` + (L._card ? `<button class="xrm" data-xrm="${it.i}">Not related to this card? <b>Remove</b></button>` : "")) + `</div>`;
     dk.innerHTML = `<div class="xdkh"><span class="lbl"></span><button data-xclose>Done</button></div><div class="xbar2"><i></i></div><div class="xvp"><div class="xtr">${items.map(slide).join("")}</div></div>`;
     const vp = dk.querySelector(".xvp"), tr = dk.querySelector(".xtr"), sl = [...tr.children], lbl = dk.querySelector(".lbl"), bar = dk.querySelector(".xbar2 i");
     const GAP = 12; let W = 0, x = 0;
@@ -231,7 +232,8 @@
       const p = -x / (W + GAP); let n = Math.round(p); if (v < -.3) n = Math.ceil(p - .05); else if (v > .3) n = Math.floor(p + .05);
       n = Math.max(k - 1, Math.min(k + 1, n)); to(n, v); };
     vp.addEventListener("touchend", end, {passive: true}); vp.addEventListener("touchcancel", end, {passive: true});
-    dk.onclick = e => { const t = e.target.closest("[data-xclose],[data-xgo],[data-xo],[data-xs]"); if (!t || Date.now() - dragAt < 300) return;
+    dk.onclick = e => { const t = e.target.closest("[data-xclose],[data-xgo],[data-xo],[data-xs],[data-xrm]"); if (!t || Date.now() - dragAt < 300) return;
+      if (t.dataset.xrm) { const qid = P.D[+t.dataset.xrm].id, box = L._box; P.veto(L._card, qid); if (navigator.vibrate) try { navigator.vibrate(12); } catch (_) {} close(); if (box) { P.redecorate(box); undoToast(box, L._card, qid); } return; }
       if (t.dataset.xclose !== undefined) { close(); return; }
       if (t.dataset.xgo) { to(k + 1, -1.5); return; }
       const box = t.closest(".xq"), i = +box.dataset.xq;
@@ -264,7 +266,7 @@
       box.innerHTML = `<div class="lab2">CLOSEST PYQs${L.checked ? " · checked" : ""} · tap to attempt</div><div class="chips2">${L.direct.map((i, n) => chip(i, "d", n)).join("")}</div>` +
         (L.related.length ? `<div class="lab2">RELATED PYQs</div><div class="chips2">${L.related.map((i, n) => chip(i, "", L.direct.length + n)).join("")}</div>` : "") +
         `<div class="lab2"><button class="pchip" data-xall="${esc(c.id)}">Attempt all ${L.direct.length + L.related.length} in exam layout ›</button></div>`;
-      box._link = L; box._card = c.id; box._cardObj = c;
+      box._link = L; box._card = c.id; box._cardObj = c; L._card = c.id; L._box = box;
     });
   };
   /* (long-press removal retired; long-press = one-hand pointer everywhere) */

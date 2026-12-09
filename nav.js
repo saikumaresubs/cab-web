@@ -89,12 +89,8 @@
   }
 
   /* ---------- one-hand pointer, intent-aware (nothing to remember) ----------
-     OFF: hold a finger still 0.38 s anywhere → ring appears above the thumb; drag to move it.
-     ON : the app reads each touch —
-       • quick sideways flick = a normal card swipe (pointer steps aside and the card swipes)
-       • slower drag in any direction = moves the ring (faster = farther; ring at top/bottom edge scrolls)
-       • tap = opens what is under the ring (then the pointer fades)
-       • hold still 0.38 s = closes the pointer · idle 5 s = fades */
+     hold still 0.38 s anywhere = pointer (drag to aim) · lift = it parks · tap = open what is under it ·
+     scroll / swipe = it goes away and the page scrolls normally · hold again = pick it back up · idle 5 s = fades */
   N.onContinue = null;
   let cur2 = null, hl = null;
   /* while a card / sheet / study view is open the page behind is frozen (no scroll bleed at its top or bottom) */
@@ -113,29 +109,25 @@
   const buzz = ms => { if (navigator.vibrate) try { navigator.vibrate(ms); } catch (_) {} };
   const clearSel = () => { try { getSelection().removeAllRanges(); } catch (_) {} };
   function gestures(api, isOn) {
-    let timer = 0, x0 = 0, y0 = 0, t0 = 0, lx = 0, ly = 0, st = null, eatUntil = 0; // st: arm · point · ? · swipe · closed
+    /* every touch starts "armed": move first = ordinary scroll/swipe (a parked pointer quietly goes away) ·
+       hold still 0.38 s = grab the pointer (it appears above the thumb, or the parked one is picked up) ·
+       lift = pointer parks where it is · quick tap while parked = open what is under the ring */
+    let timer = 0, x0 = 0, y0 = 0, lx = 0, ly = 0, st = null, eatUntil = 0; // st: arm · point · pass
     const stop = e => { if (e.cancelable) e.preventDefault(); e.stopPropagation(); };
-    const now = e => e.timeStamp || performance.now();
-    addEventListener("touchstart", e => { clearTimeout(timer); st = null; if (e.touches.length !== 1) return; const t = e.touches[0]; x0 = lx = t.clientX; y0 = ly = t.clientY; t0 = now(e);
-      if (isOn()) { st = "?"; timer = setTimeout(() => { if (st === "?") { st = "closed"; api.off(true); } }, 380); return; }
-      if (e.target.closest && e.target.closest(SKIP)) return;
-      st = "arm"; timer = setTimeout(() => { if (st !== "arm") return; st = "point"; buzz(14); clearSel(); api.start(lx, ly); }, 380); }, {passive: true, capture: true});
-    addEventListener("touchmove", e => { const t = e.touches[0]; if (!t || !st) return; const X = t.clientX, Y = t.clientY, DX = X - x0, DY = Y - y0, d = Math.hypot(DX, DY);
-      if (st === "arm") { if (d > 8) { clearTimeout(timer); st = null; } return; }
-      if (st === "swipe") return;
-      if (st === "closed") { stop(e); return; }
-      if (st === "?") { if (d < 10) { stop(e); return; } clearTimeout(timer);
-        const sp = d / Math.max(1, now(e) - t0);
-        if (Math.abs(DX) > 1.4 * Math.abs(DY) && sp > .3) { st = "swipe"; api.off(false); return; } // a card swipe: let it through
-        st = "point"; api.move(DX, DY); lx = X; ly = Y; stop(e); return; }
+    addEventListener("touchstart", e => { clearTimeout(timer); st = null; if (e.touches.length !== 1) { if (isOn()) api.off(); return; } const t = e.touches[0]; x0 = lx = t.clientX; y0 = ly = t.clientY;
+      if (e.target.closest && e.target.closest(SKIP)) { if (isOn()) api.off(); return; }
+      st = "arm"; timer = setTimeout(() => { if (st !== "arm") return; st = "point"; buzz(14); clearSel(); isOn() ? api.grab() : api.start(lx, ly); }, 380); }, {passive: true, capture: true});
+    addEventListener("touchmove", e => { const t = e.touches[0]; if (!t || !st || st === "pass") return; const X = t.clientX, Y = t.clientY;
+      if (st === "arm") { if (Math.hypot(X - x0, Y - y0) > 8) { clearTimeout(timer); st = "pass"; if (isOn()) api.off(); } return; }
       stop(e); api.move(X - lx, Y - ly); lx = X; ly = Y; }, {passive: false, capture: true});
-    const end = e => { clearTimeout(timer); const s = st; st = null; if (!s || s === "arm" || s === "swipe") return;
-      stop(e); eatUntil = Date.now() + 600; if (s === "?" && e.type === "touchend") api.tap(); else if (s === "point") api.lift(); };
+    const end = e => { clearTimeout(timer); const s = st; st = null;
+      if (s === "point") { stop(e); eatUntil = Date.now() + 600; api.lift(); return; }
+      if (s === "arm" && e.type === "touchend" && isOn()) { stop(e); eatUntil = Date.now() + 600; api.tap(); } };
     addEventListener("touchend", end, {passive: false, capture: true}); addEventListener("touchcancel", end, {capture: true});
-    addEventListener("pointermove", e => { if (e.pointerType === "touch" && st && st !== "arm" && st !== "swipe") e.stopPropagation(); }, true); // sliders stay put while pointing (pointerup still passes)
+    addEventListener("pointermove", e => { if (e.pointerType === "touch" && st === "point") e.stopPropagation(); }, true); // sliders stay put while aiming (pointerup still passes)
     addEventListener("click", e => { if (e.isTrusted && Date.now() < eatUntil) { e.preventDefault(); e.stopPropagation(); } }, true);
-    addEventListener("contextmenu", e => { if ((st && st !== "arm" && st !== "swipe") || Date.now() < eatUntil) e.preventDefault(); }, true);
-    document.addEventListener("selectionchange", () => { if (st === "point" || st === "?") clearSel(); });
+    addEventListener("contextmenu", e => { if (st === "point" || st === "arm" && isOn() || Date.now() < eatUntil) e.preventDefault(); }, true);
+    document.addEventListener("selectionchange", () => { if (st === "point") clearSel(); });
   }
   if (TOP) {
     let on = false, down = false, cx = 0, cy = 0, raf = 0, idle = 0;
@@ -157,10 +149,11 @@
     const api = {
       start(x, y) { on = true; down = true; clearTimeout(idle); tell(1); cx = Math.max(6, Math.min(innerWidth - 6, x)); cy = clampY(y - 70); place(); ring().classList.remove("wait"); ring().classList.add("on"); mark();
         cancelAnimationFrame(raf); raf = requestAnimationFrame(tick);
-        try { const k = "cab.ptrTip3", n = +(localStorage.getItem(k) || 0); if (n < 3 && window.toast) { localStorage.setItem(k, n + 1); window.toast("Pointer · drag to aim · tap to open · flick to swipe cards"); } } catch (_) {} },
+        try { const k = "cab.ptrTip4", n = +(localStorage.getItem(k) || 0); if (n < 3 && window.toast) { localStorage.setItem(k, n + 1); window.toast("Pointer · lift to park · tap to open · scroll and it goes away"); } } catch (_) {} },
       move(dx, dy) { if (!on) return; down = true; clearTimeout(idle); ring().classList.remove("wait"); const sp = Math.hypot(dx, dy), gain = 1.8 + Math.min(2.4, sp * .13);
         cx = Math.max(6, Math.min(innerWidth - 6, cx + dx * gain)); cy = clampY(cy + dy * gain); place(); mark(); },
       lift() { if (!on) return; down = false; ring().classList.add("wait"); arm(); },
+      grab() { if (!on) return; down = true; clearTimeout(idle); ring().classList.remove("wait"); mark(); },
       tap() { if (!on) return; const r = ring(); r.classList.add("press"); setTimeout(() => { const u = under(), c = hl; api.off(false); r.classList.remove("press");
         if (u.inFrame) u.e.contentWindow.postMessage({cabPtr: {x: cx, y: cy, tap: 1}}, "*"); else if (c) c.click(); else if (u.e) u.e.click(); buzz(9); }, 110); },
       off(hold) { if (!on) return; on = false; down = false; clearTimeout(idle); cancelAnimationFrame(raf); tell(0); ring().classList.remove("on", "wait"); unmark(); if (hold) buzz([10, 40, 10]); } };
@@ -168,11 +161,11 @@
     gestures(api, () => on);
     addEventListener("message", e => { const d = e.data || {}, f = document.getElementById("pyqf"), r = f ? f.getBoundingClientRect() : {left: 0, top: 0};
       if (d.cabPtrStart) api.start(d.cabPtrStart.x + r.left, d.cabPtrStart.y + r.top); else if (d.cabPtrMove) api.move(d.cabPtrMove.dx, d.cabPtrMove.dy);
-      else if (d.cabPtrLift) api.lift(); else if (d.cabPtrTap) api.tap(); else if (d.cabPtrOff) api.off(d.cabPtrOff === 2); });
+      else if (d.cabPtrLift) api.lift(); else if (d.cabPtrTap) api.tap(); else if (d.cabPtrGrab) api.grab(); else if (d.cabPtrOff) api.off(d.cabPtrOff === 2); });
   } else {
     let fOn = false; addEventListener("message", e => { if (e.data && e.data.cabPtrMode !== undefined) fOn = !!e.data.cabPtrMode; });
     const up = m => parent.postMessage(m, "*");
-    gestures({start: (x, y) => { fOn = true; up({cabPtrStart: {x, y}}); }, move: (dx, dy) => up({cabPtrMove: {dx, dy}}), lift: () => up({cabPtrLift: 1}), tap: () => up({cabPtrTap: 1}), off: h => { fOn = false; up({cabPtrOff: h ? 2 : 1}); }}, () => fOn);
+    gestures({start: (x, y) => { fOn = true; up({cabPtrStart: {x, y}}); }, move: (dx, dy) => up({cabPtrMove: {dx, dy}}), lift: () => up({cabPtrLift: 1}), tap: () => up({cabPtrTap: 1}), grab: () => up({cabPtrGrab: 1}), off: h => { fOn = false; up({cabPtrOff: h ? 2 : 1}); }}, () => fOn);
   }
   /* inside the PYQ frame: hover / tap / scroll requests from the parent's pointer */
   if (window.parent !== window) addEventListener("message", e => { const p = e.data && e.data.cabPtr; if (!p) return;

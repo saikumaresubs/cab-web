@@ -97,8 +97,18 @@
        • hold still 0.38 s = closes the pointer · idle 5 s = fades */
   N.onContinue = null;
   let cur2 = null, hl = null;
+  /* while a card / sheet / study view is open the page behind is frozen (no scroll bleed at its top or bottom) */
+  (() => { let y = 0, locked = false; const SEL = ".sheet.open,.study.open,.xdk.open,.xsheet.open";
+    const sync = () => { const o = !!document.querySelector(SEL); if (o === locked) return; locked = o; const b = document.body.style;
+      if (o) { y = scrollY; Object.assign(b, {position: "fixed", top: -y + "px", left: "0", right: "0", width: "100%"}); }
+      else { Object.assign(b, {position: "", top: "", left: "", right: "", width: ""}); scrollTo(0, y); } };
+    const go = () => new MutationObserver(sync).observe(document.body, {subtree: true, attributes: true, attributeFilter: ["class"], childList: true});
+    document.body ? go() : addEventListener("DOMContentLoaded", go);
+    addEventListener("touchmove", e => { if (!locked || !e.cancelable) return; let n = e.target; // a touch outside any scrollable part of the open card never scrolls anything
+      for (; n && n !== document.body; n = n.parentElement) { const s = getComputedStyle(n); if (/(auto|scroll)/.test(s.overflowY) && n.scrollHeight > n.clientHeight + 1) return; }
+      e.preventDefault(); }, {passive: false}); })();
   const TOP = window.parent === window;
-  const SKIP = "input,textarea,select,[contenteditable],nav,.pyqs .pchip,.wxl";
+  const SKIP = "input,textarea,select,[contenteditable],nav,.wxl";
   const BUSY = "button,a,input,textarea,select,label,summary,[data-open],[data-tab],[data-xd],[data-xi],[data-q],[data-t],[data-s],[data-card],.row,.card,.chip,.topic,.subj,.opt,.xopt";
   const buzz = ms => { if (navigator.vibrate) try { navigator.vibrate(ms); } catch (_) {} };
   const clearSel = () => { try { getSelection().removeAllRanges(); } catch (_) {} };

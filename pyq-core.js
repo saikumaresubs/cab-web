@@ -23,7 +23,7 @@
 
   const P = window.PYQ = {D: [], ready: null};
   P._counts = s => counts(s);
-  const VK = "pyq.veto"; let VETO = {}; try { VETO = JSON.parse(localStorage.getItem(VK) || "{}"); } catch (_) {}
+  const VK = "pyq.veto"; let VETO = {}; try { localStorage.removeItem(VK); } catch (_) {} // long-press removal retired (9 Dec): links are AI-checked; all removed chips restored
   const vetoOf = id => VETO[id] || [];
   P.unveto = function (cardId, qid) { VETO[cardId] = (VETO[cardId] || []).filter(x => x !== qid); try { localStorage.setItem(VK, JSON.stringify(VETO)); } catch (_) {} revCache = null; };
   P.veto = function (cardId, qid) { (VETO[cardId] = VETO[cardId] || []).push(qid); try { localStorage.setItem(VK, JSON.stringify(VETO)); } catch (_) {} revCache = null; };
@@ -267,7 +267,7 @@
       box._link = L; box._card = c.id; box._cardObj = c;
     });
   };
-  /* long-press a PYQ chip (0.5 s) -> it is removed from this card at once (vibration + "Removed · Undo" for 4 s). Saved in localStorage "pyq.veto". */
+  /* (long-press removal retired; long-press = one-hand pointer everywhere) */
   let lpT = null, lpFired = 0, toast = null;
   const undoToast = (box, cardId, qid) => {
     if (!toast) { toast = document.createElement("div"); toast.style.cssText = "position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:80;background:var(--toastbg,#2e2b25);color:#F5F1E8;border-radius:22px;padding:10px 16px;font-size:14px;display:flex;gap:16px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.3);transition:opacity .2s"; document.body.appendChild(toast); }
@@ -276,12 +276,6 @@
     clearTimeout(toast._t); toast._t = setTimeout(() => { toast.style.opacity = 0; setTimeout(() => toast.style.display = "none", 200); }, 4000);
   };
   document.addEventListener("contextmenu", e => { if (e.target.closest(".pyqs .pchip")) e.preventDefault(); }, true);
-  document.addEventListener("touchstart", e => { const ch = e.target.closest(".pyqs .pchip[data-q]"); if (!ch) return;
-    lpT = setTimeout(() => { lpFired = Date.now(); if (navigator.vibrate) navigator.vibrate(15);
-      const box = ch.closest(".pyqs"); P.veto(box._card, ch.dataset.q);
-      ch.style.transition = "opacity .22s, transform .22s"; ch.style.opacity = 0; ch.style.transform = "scale(.92)";
-      setTimeout(() => P.redecorate(box), 230); undoToast(box, box._card, ch.dataset.q); }, 500); }, {passive: true});
-  ["touchend", "touchmove", "touchcancel"].forEach(ev => document.addEventListener(ev, () => clearTimeout(lpT), {passive: true}));
   document.addEventListener("click", e => {
     const t = e.target.closest("[data-xi],[data-xall],[data-xd]"); if (!t || (sheet && sheet.contains(t)) || (dk && dk.contains(t))) return;
     e.stopPropagation(); e.preventDefault();

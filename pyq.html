@@ -9,7 +9,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--t1);font-family:var(--sans);font-size:16px;line-height:1.55}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
-header{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 16px 10px;border-bottom:.5px solid var(--line)}
+header{position:sticky;top:0;z-index:5;background:transparent;transition:background-color .25s;padding:12px 16px 10px;border-bottom:.5px solid var(--line)}
 .top{display:flex;align-items:center;gap:10px}
 .top a{color:var(--t2);text-decoration:none;font-size:14px}
 h1{font-family:var(--serif);font-size:22px;margin:0;flex:1}
@@ -66,6 +66,7 @@ nav.tabs svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round
 :root[data-theme="light"]{--bg:#F5F1E8;--card:#FFFFFF;--raised:#ECE6DA;--line:#E0D8C9;--t1:#1F1B15;--t2:#655E52;--t3:#9A9284;--amber:#B06A12;--green:#2E8559;--red:#C0413A;--amberbg:#F6E6CC;--greenbg:#DCEFE4}
 :root[data-theme="light"] .yr b{color:#2c5a9e}
 html.embed nav.tabs{display:none!important}
+header.sc{background:color-mix(in srgb,var(--bg) 84%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 html.embed header{padding-top:calc(14px + var(--sat,28px))}
 html.embed .top a{display:none}
 html.embed .dnav{bottom:calc(76px + env(safe-area-inset-bottom));left:14px;right:14px;border:1px solid var(--line);border-radius:18px}
@@ -81,6 +82,8 @@ html.embed main{padding-bottom:150px}
 <script>(function(){var t="dark";try{t=JSON.parse(localStorage.getItem("cab.theme"))||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark");}catch(e){}document.documentElement.dataset.theme=t;})();</script>
 <script src="pyq-core.js"></script>
 <script src="nav.js"></script>
+<script src="weather.js"></script>
+<script>addEventListener("scroll",()=>{const h=document.querySelector("body>header");if(h)h.classList.toggle("sc",scrollY>4)},{passive:true});addEventListener("storage",e=>{if(e.key!=="cab.theme")return;try{const t=JSON.parse(e.newValue);if(t)document.documentElement.dataset.theme=t}catch(_){}});</script>
 <script>
 "use strict";
 const EMBED=/embed=1/.test(location.search)&&window.parent!==window; if(EMBED){document.documentElement.classList.add("embed");document.documentElement.style.setProperty("--sat",(+(new URLSearchParams(location.search).get("sat"))||28)+"px");}

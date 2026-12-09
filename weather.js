@@ -36,7 +36,7 @@
     cv = document.createElement("canvas"); cv.id = "wxbg";
     cv.style.cssText = "position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:0;transition:opacity 1.2s ease";
     document.body.prepend(cv); ctx = cv.getContext("2d");
-    const app = document.getElementById("app"); if (app) { app.style.position = "relative"; app.style.zIndex = "1"; }
+    const app = document.getElementById("app") || document.querySelector("main"); if (app) { app.style.position = "relative"; app.style.zIndex = "1"; }
     size(); addEventListener("resize", size);
   }
   function size() { dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); seed(); }
@@ -73,6 +73,15 @@
   const light = () => document.documentElement.dataset.theme === "light";
   const moonPhase = () => { const d = (Date.now() / 864e5 - 10957.7) % 29.530588853; return (d < 0 ? d + 29.53 : d) / 29.53; }; // 0 new … .5 full
   function sunProgress() { if (!wx || !wx.rise || !wx.set) return .5; const n = Date.now(), a = Date.parse(wx.rise), b = Date.parse(wx.set); return Math.max(0, Math.min(1, (n - a) / (b - a))); }
+  /* where the sun/moon sits: between the page title and the buttons/count on its right (main app headers scroll, PYQ Bank's is sticky) */
+  function anchor() {
+    const hd = document.querySelector("#app header.top") || document.querySelector("body>header"), h1 = hd && hd.querySelector("h1"), hb = hd && hd.querySelector(".hbtns,.cnt");
+    if (!h1 || !hb) return {x: W * .6, y: H * .1};
+    if (hd._st === undefined) hd._st = getComputedStyle(hd).position === "sticky";
+    let a1 = h1.getBoundingClientRect(); if (hd._st) { const r = document.createRange(); r.selectNodeContents(h1); a1 = r.getBoundingClientRect(); }
+    const b1 = hb.getBoundingClientRect(), fix = hd._st ? 0 : (window.scrollY || 0);
+    return {x: (a1.right + b1.left) / 2, y: a1.top + fix + a1.height * .55};
+  }
   function draw(now) {
     const dt = Math.min(.05, (now - (last || now)) / 1000); last = now; const T = (now - t0) / 1000, Lt = light();
     ctx.clearRect(0, 0, W, H); if (!wx) return;
@@ -80,14 +89,13 @@
     if (day) { // daytime sky + a real sun (hidden behind thick cloud / rain)
       const g0 = ctx.createLinearGradient(0, 0, 0, H * .7); if (Lt) { g0.addColorStop(0, "rgba(150,200,245,.35)"); g0.addColorStop(1, "rgba(150,200,245,0)"); } else { g0.addColorStop(0, "rgba(40,80,130,.55)"); g0.addColorStop(1, "rgba(40,80,130,0)"); }
       ctx.fillStyle = g0; ctx.fillRect(0, 0, W, H);
-      const hd = document.querySelector("#app header.top"), h1 = hd && hd.querySelector("h1"), hb = hd && hd.querySelector(".hbtns");
-      let sx = W * .6, sy = H * .1; if (h1 && hb) { const a1 = h1.getBoundingClientRect(), b1 = hb.getBoundingClientRect(); sx = (a1.right + b1.left) / 2; sy = a1.top + (window.scrollY || 0) + a1.height * .55; }
+      const A = anchor(), sx = A.x, sy = A.y;
       const p = sunProgress(), low = 1 - Math.sin(Math.PI * p); // warmer & redder near sunrise/sunset
       const vis = c <= 1 ? 1 : c === 2 ? .8 : c === 3 ? .35 : c <= 48 ? .3 : .12; // how much cloud hides it
       const col = [255, Math.round(236 - 70 * low), Math.round(170 - 110 * low)];
       // photographic sun: overexposed white core, smooth exponential bloom, faint atmospheric scatter, soft lens ghosts. No drawn rays.
       const key = col.join(",") + "|" + Math.round(vis * 20); if (!sunSprite || sunSprite.k !== key) sunSprite = bakeSun(col, vis, key);
-      orb = {x: sx, y: sy - (window.scrollY || 0)};
+      orb = {x: sx, y: sy};
       const br = 1 + (RM ? 0 : .015 * Math.sin(T * .5)); const S = sunSprite.c, sz = S.width / dpr * br;
       ctx.drawImage(S, sx - sz / 2, sy - sz / 2, sz, sz);
       if (vis > .6 && !RM) { const cx2 = W / 2, cy2 = H * .55, dx = cx2 - sx, dy = cy2 - sy; // lens ghosts along the sun–centre line
@@ -95,7 +103,7 @@
           gg.addColorStop(0, `rgba(${col},${al * vis})`); gg.addColorStop(.7, `rgba(${col},${al * .6 * vis})`); gg.addColorStop(1, `rgba(${col},0)`); ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(gx, gy, r, 0, 7); ctx.fill(); }); }
     }
     if (!day && c <= 3) { // real night sky: deep gradient, Milky Way, scintillating stars, shooting stars, real moon phase
-      if (!sky) sky = bakeSky(Lt);
+      if (!sky || sky.lt !== Lt) { sky = bakeSky(Lt); sky.lt = Lt; }
       ctx.drawImage(sky, 0, 0, W, H);
       const clear = c <= 1 ? 1 : c === 2 ? .6 : .25;
       stars.forEach(s2 => { const tw = .88 + .12 * Math.sin(T * s2.f * .35 + s2.p); const a = Math.min(1, (.35 + s2.m) * tw) * clear;
@@ -106,9 +114,7 @@
         if (shoot) { const s3 = shoot, x2 = s3.x - s3.vx * .09, y2 = s3.y - s3.vy * .09, g = ctx.createLinearGradient(s3.x, s3.y, x2, y2);
           g.addColorStop(0, `rgba(255,255,255,${s3.life})`); g.addColorStop(1, "rgba(255,255,255,0)"); ctx.strokeStyle = g; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(s3.x, s3.y); ctx.lineTo(x2, y2); ctx.stroke();
           s3.x += s3.vx * dt; s3.y += s3.vy * dt; s3.life -= dt * 1.1; if (s3.life <= 0) { shoot = null; nextShoot = performance.now() + 60000 + Math.random() * 60000; } } }
-      const hd = document.querySelector("#app header.top"), h1 = hd && hd.querySelector("h1"), hb = hd && hd.querySelector(".hbtns");
-      let mx = W * .6, my = H * .1; if (h1 && hb) { const a1 = h1.getBoundingClientRect(), b1 = hb.getBoundingClientRect(); mx = (a1.right + b1.left) / 2; my = a1.top + (window.scrollY || 0) + a1.height * .55; }
-      orb = {x: mx, y: my - (window.scrollY || 0)};
+      const A = anchor(), mx = A.x, my = A.y; orb = {x: mx, y: my};
       const mr = 20, ph = moonPhase(), lit = .5 - .5 * Math.cos(ph * 2 * Math.PI);
       const mg = ctx.createRadialGradient(mx, my, mr, mx, my, mr * 2.4); mg.addColorStop(0, `rgba(255,250,235,${.1 * lit + .02})`); mg.addColorStop(1, "rgba(255,248,225,0)"); ctx.fillStyle = mg; ctx.fillRect(mx - mr * 2.4, my - mr * 2.4, mr * 4.8, mr * 4.8);
       ctx.save(); ctx.beginPath(); ctx.arc(mx, my, mr, 0, 7); ctx.clip();
@@ -126,7 +132,8 @@
       drops.forEach(d => { d.y += d.v * dt; d.x += d.v * dt * sl; if (d.y > H) { d.y = -d.l; d.x = Math.random() * W; } if (d.x > W) d.x -= W; ctx.moveTo(d.x, d.y); ctx.lineTo(d.x - d.l * sl, d.y - d.l); }); ctx.stroke(); }
     if (c >= 95) { if (Math.random() < .002) flash = 1; if (flash > 0) { ctx.fillStyle = `rgba(255,255,255,${flash * .35})`; ctx.fillRect(0, 0, W, H); flash -= dt * 3; } }
   }
-  const quiet = () => document.hidden || off() || document.querySelector("#sheet.open,.xdk.open,#study.open,#lb.open") || (document.getElementById("pyqf") && document.getElementById("pyqf").style.display === "block");
+  const hiddenFrame = () => { try { return !!window.frameElement && window.frameElement.style.display !== "block"; } catch (_) { return false; } };
+  const quiet = () => document.hidden || off() || hiddenFrame() || document.querySelector("#sheet.open,.xdk.open,.xsheet.open,#study.open,#lb.open") || (document.getElementById("pyqf") && document.getElementById("pyqf").style.display === "block");
   function loop(now) { raf = requestAnimationFrame(loop); if (now - (loop.p || 0) < 33) return; loop.p = now; // ~30 fps is enough for weather
     const q = quiet(); cv.style.opacity = q ? 0 : (wx && (wx.day === 1 || wx.code <= 3) ? 1 : (light() ? .3 : .34)); if (q) return; draw(now); }
   /* the weather line under each page title */
@@ -134,8 +141,11 @@
     const s = document.createElement("span"); s.className = "wxl"; s.textContent = ` · ${Math.round(wx.temp)}° ${DESC(wx.code).toLowerCase()}${off() ? " · bg off" : ""}`; s.style.cursor = "pointer"; sub.appendChild(s);
     let lp = 0; s.addEventListener("pointerdown", () => { lp = setTimeout(() => { lp = -1; put(OFF, !off()); if (navigator.vibrate) try { navigator.vibrate(10); } catch (_) {} s.remove(); chip(); }, 600); });
     s.addEventListener("pointerup", () => { if (lp === -1) return; clearTimeout(lp); const m = `${DESC(wx.code)} · ${Math.round(wx.temp)}°C · humidity ${wx.hum}% · wind ${Math.round(wx.wind)} km/h${wx.rain ? ` · rain ${wx.rain} mm` : ""}${wx.aqi != null ? ` · AQI ${wx.aqi}` : ""}`; (window.toast || alert)(m); }); }
-  document.addEventListener("click", e => { if (!orb || quiet() || e.target.closest("button,a,input,.row,.card")) return;
-    if (Math.hypot(e.clientX - orb.x, e.clientY - orb.y) > 44) return; const m = document.querySelector("[data-mode]"); if (m) { m.click(); if (navigator.vibrate) try { navigator.vibrate(8); } catch (_) {} } }, true);
+  document.addEventListener("click", e => { if (!orb || quiet() || e.target.closest("button,a,input,.row,.card,.qc,.chip")) return;
+    if (Math.hypot(e.clientX - orb.x, e.clientY - orb.y) > 44) return; flip(); if (navigator.vibrate) try { navigator.vibrate(8); } catch (_) {} }, true);
+  function flip() { const m = document.querySelector("[data-mode]"); if (m) return m.click(); // pages without the app's switch (PYQ Bank) flip the shared theme themselves
+    const t = document.documentElement.dataset.theme === "light" ? "dark" : "light"; document.documentElement.dataset.theme = t; put("cab.theme", t);
+    const mt = document.querySelector("meta[name=theme-color]"); if (mt) mt.content = t === "light" ? "#F5F1E8" : "#121110"; }
   const hideSw = document.createElement("style"); hideSw.textContent = "#app [data-mode]{display:none!important}"; document.head.appendChild(hideSw);
   async function start() { setup(); await load(); seed(); if (RM) { draw(performance.now()); cv.style.opacity = .22; } else raf = requestAnimationFrame(loop); chip();
     new MutationObserver(chip).observe(document.getElementById("app") || document.body, {childList: true, subtree: false});
